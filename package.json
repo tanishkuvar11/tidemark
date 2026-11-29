@@ -12,8 +12,8 @@
   ],
   "scripts": {
     "typecheck": "tsc -b tsconfig.json",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run --project core --project app && vitest run --project perf",
+    "test:coverage": "vitest run --coverage --project core --project app",
     "build:static": "npm run build -w @tidemark/static",
     "harness": "npm run dev -w @tidemark/harness",
     "screens": "npm run screens -w @tidemark/harness",

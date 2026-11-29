@@ -159,16 +159,6 @@ describe('heatmap', () => {
     // No loss when the container is picked up and returned the same day as discharge.
     expect(hm.gap[0]?.[0]).toBe(0);
   });
-
-  it('benchmark: 31×31 for all six container types well within budget', () => {
-    heatmap(LINE, CUST, BASE); // warm up the JIT
-    const BASELINE_MS=150;
-    const t0=performance.now();
-    for(const type of KNOWN_CONTAINER_TYPES) heatmap(LINE, CUST, { ...BASE, containerType: type });
-    const ms=performance.now() - t0;
-    console.log(`[bench] heatmap 6×961 cells: ${ms.toFixed(1)} ms (baseline ${BASELINE_MS} ms, fail above ${3 * BASELINE_MS} ms)`);
-    expect(ms).toBeLessThan(3 * BASELINE_MS);
-  });
 });
 
 // ---------- attribution ----------

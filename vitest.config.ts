@@ -4,7 +4,13 @@ const STRICT={ lines: 95, statements: 95, functions: 95, branches: 90 };
 
 export default defineConfig({
   test: {
-    projects: ['packages/core', 'app'],
+    projects: [
+      'packages/core',
+      'app',
+      // Timing budgets. `npm test` runs this project in its own vitest process after the others finish,
+      // so the parallel test burst cannot skew the timing; coverage runs leave it out (D36).
+      { test: { name: 'perf', root: 'packages/core', include: ['perf/**/*.perf.test.ts'] } },
+    ],
     coverage: {
       provider: 'v8',
       include: ['packages/core/src/**/*.ts'],
