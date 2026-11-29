@@ -22,7 +22,13 @@ const handlers=makeHandlers({
 
 const ready: Promise<string | undefined>=(async () => {
   if(params.get('data')==='empty') return undefined;
-  await handlers.bootstrapDemo?.({}, { accountId: 'harness-user' });
+  const ctx={ accountId: 'harness-user' };
+  const boot=(await handlers.bootstrapDemo?.({}, ctx)) as { ok: boolean; data?: { jira?: { projectKey?: string; remaining?: number } } };
+  let remaining=boot.data?.jira?.remaining ?? 0;
+  for(let i=0; i<10 && remaining>0; i++) {
+    const r=(await handlers.linkDemoIssues?.({ projectKey: boot.data?.jira?.projectKey, batch: 20 }, ctx)) as { data?: { remaining?: number } };
+    remaining=r.data?.remaining ?? 0;
+  }
   const meta=await repo.getMeta<{ heroShipmentId: string }>('demo');
   return meta ? (await repo.issueLinks.get(meta.heroShipmentId))?.issueKey : undefined;
 })();

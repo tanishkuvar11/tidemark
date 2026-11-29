@@ -99,7 +99,8 @@ export async function bootstrapDemo(ctx: Ctx, input: { seed?: number; asOf?: str
     loadedAt: existing?.loadedAt ?? ctx.now(),
   };
   await r.setMeta('demo', meta);
-  const jira=ctx.jira && input.linkJira!==false ? await linkDemoToJira(ctx, input.projectKey) : undefined;
+  // Only the project here (fast). Issues are linked in batches by linkDemoIssues so no call nears the 25 s limit.
+  const jira=ctx.jira && input.linkJira!==false ? await ensureDemoProject(ctx, input.projectKey) : undefined;
   return {
     created: existing===undefined,
     ...(jira ? { jira } : {}),
@@ -125,19 +126,32 @@ export function issueSummary(shipment: Shipment, containers: readonly Container[
   return `BL ${shipment.blNumber} · ${containerMix(containers)} · ${customerName}`;
 }
 
-/** Ops → billing state, derived from the data (used at bootstrap; later changed by users). */
+/** Ops → billing state for every shipment, derived from one load of the data (bootstrap; later changed by users). */
+export async function deriveWorkflowStates(ctx: Ctx): Promise<Map<string, WorkflowState>> {
+  const [containers, open, charges, disputes, payments]=await Promise.all([ctx.repo.containers.list(), ctx.repo.openContainerIds(), ctx.repo.charges.list(), ctx.repo.disputes.list(), ctx.repo.payments.list()]);
+  const openSet=new Set(open);
+  const out=new Map<string, WorkflowState>();
+  const byShipment=new Map<string, Container[]>();
+  for(const c of containers) (byShipment.get(c.shipmentId) ?? byShipment.set(c.shipmentId, []).get(c.shipmentId)!).push(c);
+  const chargeByContainer=new Map(charges.map((c) => [c.containerId, c]));
+  const openDisputes=new Set(disputes.filter((d) => d.status==='OPEN' || d.status==='UNDER_REVIEW').map((d) => d.chargeId));
+  const collected=new Map<string, number>();
+  for(const p of payments) if(p.party==='CUSTOMER') collected.set(p.chargeRef, (collected.get(p.chargeRef) ?? 0) + p.amountMinor);
+  for(const [shipmentId, cs] of byShipment) {
+    const ch=cs.map((c) => chargeByContainer.get(c.id)).filter((c): c is NonNullable<typeof c> => c!==undefined);
+    let state: WorkflowState;
+    if(cs.some((c) => openSet.has(c.id))) state='RUNNING';
+    else if(ch.some((c) => openDisputes.has(c.id))) state='DISPUTED';
+    else if(ch.length===0) state='SETTLED';
+    else if(ch.some((c) => !c.invoicedToCustomerAt)) state='READY_TO_BILL';
+    else state=ch.every((c) => (collected.get(c.id) ?? 0)>=c.customerAmountMinor) ? 'SETTLED' : 'BILLED';
+    out.set(shipmentId, state);
+  }
+  return out;
+}
+
 export async function deriveWorkflowState(ctx: Ctx, shipmentId: string): Promise<WorkflowState> {
-  const containers=await ctx.repo.containers.list({ shipment_id: shipmentId });
-  const open=new Set(await ctx.repo.openContainerIds());
-  if(containers.some((c) => open.has(c.id))) return 'RUNNING';
-  const charges=(await Promise.all(containers.map((c) => ctx.repo.charges.get(`CHG-${c.id}`)))).filter((c): c is NonNullable<typeof c> => c!==undefined);
-  const disputes=(await Promise.all(charges.map((c) => ctx.repo.disputes.list({ charge_id: c.id })))).flat();
-  if(disputes.some((d) => d.status==='OPEN' || d.status==='UNDER_REVIEW')) return 'DISPUTED';
-  if(charges.length===0) return 'SETTLED';
-  if(charges.some((c) => !c.invoicedToCustomerAt)) return 'READY_TO_BILL';
-  const payments=(await Promise.all(charges.map((c) => ctx.repo.payments.list({ charge_ref: c.id })))).flat();
-  const collected=(id: string) => payments.filter((p) => p.chargeRef===id && p.party==='CUSTOMER').reduce((s, p) => s + p.amountMinor, 0);
-  return charges.every((c) => collected(c.id)>=c.customerAmountMinor) ? 'SETTLED' : 'BILLED';
+  return (await deriveWorkflowStates(ctx)).get(shipmentId) ?? 'SETTLED';
 }
 
 function friendlyJira(e: unknown): string {
@@ -148,12 +162,8 @@ function friendlyJira(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/**
- * Creates (or reuses) the demo project and one issue per shipment, idempotently: existing Tidemark
- * issues are found by label + issue property and never duplicated. Jira failures do not undo the
- * data load; they are reported so the admin can pick a project instead.
- */
-export async function linkDemoToJira(ctx: Ctx, requestedKey?: string): Promise<JiraLinkResult> {
+/** Finds or creates the demo project (as the user who asked). Fast: at most two Jira calls. */
+export async function ensureDemoProject(ctx: Ctx, requestedKey?: string): Promise<JiraLinkResult & { projectId?: string }> {
   const jira=ctx.jira as JiraPort;
   const projectKey=requestedKey ?? (await ctx.repo.getMeta<string>('jiraProjectKey')) ?? DEFAULT_PROJECT_KEY;
   try {
@@ -165,42 +175,93 @@ export async function linkDemoToJira(ctx: Ctx, requestedKey?: string): Promise<J
       projectCreated=true;
     }
     await ctx.repo.setMeta('jiraProjectKey', project.key);
-    const types=await jira.issueTypes(project.key);
-    const type=types.find((t) => !t.subtask && t.name.toLowerCase()==='task') ?? types.find((t) => !t.subtask);
-    if(!type) throw new ServiceError('CONFLICT', `Project ${project.key} has no issue type Tidemark can use.`);
+    const total=await ctx.repo.shipments.count();
+    const linked=await ctx.repo.issueLinks.count();
+    return { ok: true, projectKey: project.key, projectId: project.id, projectCreated, issuesCreated: 0, issuesExisting: 0, total, linked, remaining: Math.max(0, total - linked) };
+  } catch(e) {
+    return { ok: false, projectKey, issuesCreated: 0, issuesExisting: 0, needsProjectChoice: true, message: friendlyJira(e) };
+  }
+}
+
+/**
+ * Links up to `batch` unlinked shipments to Jira issues, creating issues only where none exist.
+ * Existing Tidemark issues are found by label + issue property, so re-running never duplicates.
+ * Small batches keep each call far inside Forge's 25-second resolver limit; the UI loops until done.
+ */
+export async function linkDemoIssues(ctx: Ctx, input: { projectKey?: string; batch: number }): Promise<JiraLinkResult> {
+  const jira=ctx.jira;
+  if(!jira) return { ok: false, issuesCreated: 0, issuesExisting: 0, message: 'Jira is not available here.' };
+  const projectKey=input.projectKey ?? (await ctx.repo.getMeta<string>('jiraProjectKey'));
+  if(!projectKey) return { ok: false, issuesCreated: 0, issuesExisting: 0, needsProjectChoice: true, message: 'Choose a Jira project first.' };
+  try {
+    const project=await jira.getProject(projectKey);
+    if(!project) return { ok: false, projectKey, issuesCreated: 0, issuesExisting: 0, needsProjectChoice: true, message: `Project ${projectKey} was not found.` };
+    const [shipments, links]=await Promise.all([ctx.repo.shipments.list(), ctx.repo.issueLinks.list()]);
+    const linked=new Set(links.filter((l) => l.projectKey===project.key).map((l) => l.shipmentId));
+    const todo=shipments.filter((s) => !linked.has(s.id));
+    if(todo.length===0) return { ok: true, projectKey: project.key, issuesCreated: 0, issuesExisting: 0, total: shipments.length, linked: linked.size, remaining: 0 };
 
     const existing=await jira.findTidemarkIssues(project.key);
     const byShipment=new Map(existing.filter((i) => i.shipmentId).map((i) => [i.shipmentId as string, i]));
-    const shipments=await ctx.repo.shipments.list();
-    const customers=new Map((await ctx.repo.customers.list()).map((c) => [c.id, c.name]));
-    const links: IssueLink[]=[];
+    const states=await deriveWorkflowStates(ctx);
+    const batch=todo.slice(0, input.batch);
+    const newLinks: IssueLink[]=[];
     const toCreate: { shipment: Shipment; state: WorkflowState; summary: string }[]=[];
-    for(const s of shipments) {
-      const state=(await ctx.repo.issueLinks.get(s.id))?.state ?? (await deriveWorkflowState(ctx, s.id));
+    const customers=new Map((await ctx.repo.customers.list()).map((c) => [c.id, c.name]));
+    const containers=await ctx.repo.containers.list();
+    let reused=0;
+    for(const s of batch) {
+      const state=states.get(s.id) ?? 'SETTLED';
       const found=byShipment.get(s.id);
-      if(found) links.push({ shipmentId: s.id, issueKey: found.key, issueId: found.id, projectKey: project.key, state });
-      else toCreate.push({ shipment: s, state, summary: issueSummary(s, await ctx.repo.containers.list({ shipment_id: s.id }), customers.get(s.customerId) ?? s.customerId) });
+      if(found) {
+        newLinks.push({ shipmentId: s.id, issueKey: found.key, issueId: found.id, projectKey: project.key, state });
+        reused++;
+      } else {
+        toCreate.push({ shipment: s, state, summary: issueSummary(s, containers.filter((c) => c.shipmentId===s.id), customers.get(s.customerId) ?? s.customerId) });
+      }
     }
-    const refs=await jira.createIssues(
-      toCreate.map((c) => ({
-        projectId: project.id,
-        issueTypeId: type.id,
-        summary: c.summary,
-        labels: ['tidemark', WORKFLOW_JIRA_LABEL[c.state]],
-        description: `Shipment ${c.shipment.blNumber} on ${c.shipment.vesselVoyage}, port ${c.shipment.portCode}.\n\nOpen the Tidemark panel on this issue for the day-by-day D&D ledger: line terms vs customer terms, with a receipt for every charged day.`,
-        properties: [{ key: 'tidemark', value: { shipmentId: c.shipment.id, state: c.state } }],
-      })),
-    );
-    refs.forEach((ref, i) => {
-      const c=toCreate[i] as (typeof toCreate)[number];
-      links.push({ shipmentId: c.shipment.id, issueKey: ref.key, issueId: ref.id, projectKey: project.key, state: c.state });
-    });
-    await ctx.repo.issueLinks.upsert(links);
-    return { ok: true, projectKey: project.key, projectCreated, issuesCreated: refs.length, issuesExisting: existing.length };
+    if(toCreate.length) {
+      const types=await jira.issueTypes(project.key);
+      const type=types.find((t) => !t.subtask && t.name.toLowerCase()==='task') ?? types.find((t) => !t.subtask);
+      if(!type) return { ok: false, projectKey: project.key, issuesCreated: 0, issuesExisting: reused, message: `Project ${project.key} has no issue type Tidemark can use.` };
+      const refs=await jira.createIssues(
+        toCreate.map((c) => ({
+          projectId: project.id,
+          issueTypeId: type.id,
+          summary: c.summary,
+          labels: ['tidemark', WORKFLOW_JIRA_LABEL[c.state]],
+          description: `Shipment ${c.shipment.blNumber} on ${c.shipment.vesselVoyage}, port ${c.shipment.portCode}.\n\nOpen the Tidemark panel on this issue for the day-by-day D&D ledger: line terms vs customer terms, with a receipt for every charged day.`,
+          properties: [{ key: 'tidemark', value: { shipmentId: c.shipment.id, state: c.state } }],
+        })),
+      );
+      refs.forEach((ref, i) => {
+        const c=toCreate[i] as (typeof toCreate)[number];
+        newLinks.push({ shipmentId: c.shipment.id, issueKey: ref.key, issueId: ref.id, projectKey: project.key, state: c.state });
+      });
+    }
+    await ctx.repo.issueLinks.upsert(newLinks);
+    const done=linked.size + newLinks.length;
+    return { ok: true, projectKey: project.key, issuesCreated: toCreate.length, issuesExisting: reused, total: shipments.length, linked: done, remaining: Math.max(0, shipments.length - done) };
   } catch(e) {
-    if(e instanceof ServiceError) throw e;
     return { ok: false, projectKey, issuesCreated: 0, issuesExisting: 0, needsProjectChoice: true, message: friendlyJira(e) };
   }
+}
+
+/** Convenience for tests and scripts: project + all batches in one go (not used by the UI). */
+export async function linkDemoToJira(ctx: Ctx, requestedKey?: string): Promise<JiraLinkResult> {
+  const first=await ensureDemoProject(ctx, requestedKey);
+  if(!first.ok) return first;
+  let created=0;
+  let reused=0;
+  let last: JiraLinkResult=first;
+  for(let i=0; i<10; i++) {
+    last=await linkDemoIssues(ctx, { projectKey: first.projectKey as string, batch: 20 });
+    if(!last.ok) return last;
+    created+=last.issuesCreated;
+    reused+=last.issuesExisting;
+    if((last.remaining ?? 0)===0) break;
+  }
+  return { ...last, projectCreated: first.projectCreated ?? false, issuesCreated: created, issuesExisting: reused };
 }
 
 export async function listJiraProjects(ctx: Ctx): Promise<JiraProjectOption[]> {

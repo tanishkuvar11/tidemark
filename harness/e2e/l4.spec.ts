@@ -185,7 +185,7 @@ test.describe('interactions', () => {
   test('setup: first run loads the demo and creates issues', async ({ page }) => {
     await page.goto('/?surface=project&data=empty');
     await page.getByTestId('load-demo').click();
-    await expect(page.getByText(/Created project TDM\. 40 issues created/)).toBeVisible();
+    await expect(page.getByText(/Created project TDM\. 40 issues created, 0 existing issues linked/)).toBeVisible();
     await expect(page.getByTestId('tour')).toBeVisible();
   });
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BootstrapDemoResponse, JiraProjectOption, SetupStatus } from '@tidemark/contracts';
+import type { BootstrapDemoResponse, JiraLinkResult, JiraProjectOption, SetupStatus } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { openIssue } from '../shared/nav';
 import { Button, ErrorBlock, LoadingBlock, Lozenge, Message, Modal, Select, useResolver } from '../shared/ui';
@@ -12,12 +12,28 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
   const [projects, setProjects]=useState<JiraProjectOption[] | null>(null);
   const [projectKey, setProjectKey]=useState('');
   const [confirmReset, setConfirmReset]=useState(false);
+  const [progress, setProgress]=useState<string>('');
 
   const load=async (key?: string) => {
     setRunning(true);
     setError(null);
     try {
+      setProgress('Writing shipments, containers and terms, and preparing the Jira project…');
       const r=await call<BootstrapDemoResponse>('bootstrapDemo', key ? { projectKey: key } : {});
+      // Link or create issues in small batches (each call stays far inside Forge's time limit).
+      if(r.jira?.ok) {
+        let created=0;
+        let reused=0;
+        let step: JiraLinkResult=r.jira;
+        for(let i=0; i<20 && (step.remaining ?? 0)>0; i++) {
+          setProgress(`Creating Jira issues… ${step.linked ?? 0} of ${step.total ?? '?'} shipments linked`);
+          step=await call<JiraLinkResult>('linkDemoIssues', { projectKey: r.jira.projectKey, batch: 20 });
+          if(!step.ok) break;
+          created+=step.issuesCreated;
+          reused+=step.issuesExisting;
+        }
+        r.jira=step.ok ? { ...step, projectCreated: r.jira.projectCreated ?? false, issuesCreated: created, issuesExisting: reused } : step;
+      }
       setResult(r);
       if(r.jira?.needsProjectChoice) {
         const ps=await call<JiraProjectOption[]>('listJiraProjects', {});
@@ -80,7 +96,7 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
         {running && (
           <div aria-live="polite" className="tm-stack" style={{ gap: 4 }}>
             <div className="tm-skeleton" style={{ height: 6 }} />
-            <span className="tm-subtlest">Writing shipments, containers and terms, then creating Jira issues…</span>
+            <span className="tm-subtlest" data-testid="progress">{progress}</span>
           </div>
         )}
         {error && <ErrorBlock message={error} />}
@@ -100,7 +116,7 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
         {result?.jira?.ok && (
           <Message tone="success">
             {result.jira.projectCreated ? `Created project ${result.jira.projectKey}. ` : ''}
-            {result.jira.issuesCreated} issues created, {result.jira.issuesExisting} already there.
+            {result.jira.issuesCreated} issues created, {result.jira.issuesExisting} existing issues linked.
           </Message>
         )}
       </section>

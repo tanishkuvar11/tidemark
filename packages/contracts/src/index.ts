@@ -60,6 +60,7 @@ export interface CallContext {
 
 export const ProjectKeySchema=z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Project keys are 2–10 capital letters or digits, starting with a letter');
 export const BootstrapDemoInput=z.object({ seed: z.number().int().optional(), asOf: ISOInstantSchema.optional(), projectKey: ProjectKeySchema.optional(), linkJira: z.boolean().optional() }).strict();
+export const LinkDemoIssuesInput=z.object({ projectKey: ProjectKeySchema.optional(), batch: z.number().int().min(1).max(50).default(20) }).strict();
 export const SetWorkflowStateInput=z.object({ shipmentId: z.string().min(1), state: z.enum(WORKFLOW_STATES) }).strict();
 export const EmptyInput=z.object({}).strict();
 export const ResetDemoInput=z.object({ confirm: z.literal(true) }).strict();
@@ -100,6 +101,10 @@ export interface JiraLinkResult {
   message?: string;
   /** True when Tidemark could not create a project and the admin should pick one. */
   needsProjectChoice?: boolean;
+  /** Shipments still to link or create; call linkDemoIssues again until 0. */
+  remaining?: number;
+  linked?: number;
+  total?: number;
 }
 
 export interface BootstrapDemoResponse {

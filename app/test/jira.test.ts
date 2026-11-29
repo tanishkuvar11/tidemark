@@ -20,11 +20,30 @@ function ok<T>(r: Result<T>): T {
 }
 const admin={ accountId: 'acc-admin' };
 
+/** What the Setup UI does: bootstrap (data + project), then link issues in batches until done. */
+async function loadAll(h: ReturnType<typeof setup>['h'], input: Record<string, unknown>={}) {
+  const boot=ok(await h.bootstrapDemo(input, admin));
+  if(!boot.jira?.ok) return { boot, calls: 0, created: 0, reused: 0, last: boot.jira };
+  let calls=0;
+  let created=0;
+  let reused=0;
+  let last=boot.jira;
+  while((last.remaining ?? 0)>0 && calls<10) {
+    last=ok(await h.linkDemoIssues({ projectKey: boot.jira.projectKey, batch: 20 }, admin));
+    calls++;
+    created+=last.issuesCreated;
+    reused+=last.issuesExisting;
+  }
+  return { boot, calls, created, reused, last };
+}
+
 describe('linking the demo to Jira', () => {
   it('creates the TDM project and one issue per shipment with label, property and summary', async () => {
     const { h, jira, repo }=setup();
-    const r=ok(await h.bootstrapDemo({}, admin));
-    expect(r.jira).toMatchObject({ ok: true, projectKey: 'TDM', projectCreated: true, issuesCreated: demo.shipments.length, issuesExisting: 0 });
+    const r=await loadAll(h);
+    expect(r.boot.jira).toMatchObject({ ok: true, projectKey: 'TDM', projectCreated: true, remaining: demo.shipments.length });
+    expect([r.calls, r.created, r.reused]).toEqual([2, demo.shipments.length, 0]); // 40 shipments in batches of 20
+    expect(r.last).toMatchObject({ ok: true, remaining: 0, linked: demo.shipments.length });
     const links=await repo.issueLinks.list();
     expect(links).toHaveLength(demo.shipments.length);
     const hero=links.find((l) => l.shipmentId===demo.hero.shipmentId)!;
@@ -37,21 +56,35 @@ describe('linking the demo to Jira', () => {
 
   it('is idempotent: a second bootstrap creates no new issues', async () => {
     const { h, repo }=setup();
-    ok(await h.bootstrapDemo({}, admin));
-    const again=ok(await h.bootstrapDemo({}, admin));
-    expect(again.jira).toMatchObject({ ok: true, projectCreated: false, issuesCreated: 0, issuesExisting: demo.shipments.length });
+    await loadAll(h);
+    const again=await loadAll(h);
+    expect(again.boot.jira).toMatchObject({ ok: true, projectCreated: false, remaining: 0 });
+    expect([again.calls, again.created]).toEqual([0, 0]);
     expect(await repo.issueLinks.count()).toBe(demo.shipments.length);
+  });
+
+  it('recovers from an interrupted run: issues already in Jira are found and linked, never duplicated', async () => {
+    const { h, repo, jira }=setup();
+    await loadAll(h);
+    const keys=(await repo.issueLinks.list()).map((l) => l.issueKey).sort();
+    // Simulate a timeout after Jira created the issues but before Tidemark saved the links.
+    await repo.issueLinks.remove((await repo.issueLinks.list()).map((l) => l.shipmentId));
+    const r=await loadAll(h);
+    expect([r.created, r.reused]).toEqual([0, demo.shipments.length]);
+    expect((await repo.issueLinks.list()).map((l) => l.issueKey).sort()).toEqual(keys);
+    expect((await jira.findTidemarkIssues('TDM')).length).toBe(demo.shipments.length);
   });
 
   it('uses an existing project when chosen, and falls back gracefully when projects cannot be created', async () => {
     const { h }=setup({ canCreateProjects: false, existingProjects: [{ id: '1', key: 'KAN', name: 'My Kanban Space' }] });
-    const denied=ok(await h.bootstrapDemo({}, admin));
-    expect(denied.jira).toMatchObject({ ok: false, needsProjectChoice: true });
-    expect(denied.jira?.message).toMatch(/pick an existing project/);
-    expect(denied.counts.shipments).toBe(demo.shipments.length); // data still loaded
+    const denied=await loadAll(h);
+    expect(denied.boot.jira).toMatchObject({ ok: false, needsProjectChoice: true });
+    expect(denied.boot.jira?.message).toMatch(/pick an existing project/);
+    expect(denied.boot.counts.shipments).toBe(demo.shipments.length); // data still loaded
     expect(ok(await h.listJiraProjects({})).map((p) => p.key)).toEqual(['KAN']);
-    const chosen=ok(await h.bootstrapDemo({ projectKey: 'KAN' }, admin));
-    expect(chosen.jira).toMatchObject({ ok: true, projectKey: 'KAN', projectCreated: false, issuesCreated: demo.shipments.length });
+    const chosen=await loadAll(h, { projectKey: 'KAN' });
+    expect(chosen.boot.jira).toMatchObject({ ok: true, projectKey: 'KAN', projectCreated: false });
+    expect(chosen.created).toBe(demo.shipments.length);
   });
 
   it('can skip Jira entirely and validates project keys', async () => {
@@ -72,7 +105,7 @@ describe('linking the demo to Jira', () => {
 describe('issue panel context and workflow', () => {
   it('the panel finds its shipment from the Forge context issue key', async () => {
     const { h, repo }=setup();
-    ok(await h.bootstrapDemo({}, admin));
+    await loadAll(h);
     const hero=(await repo.issueLinks.get(demo.hero.shipmentId))!;
     const ledger=ok(await h.getContainerLedger({}, { issueKey: hero.issueKey }));
     expect(ledger.shipment.id).toBe(demo.hero.shipmentId);
@@ -85,7 +118,7 @@ describe('issue panel context and workflow', () => {
 
   it('moving to "ready to bill" swaps the Jira label and records the previous state', async () => {
     const { h, repo, jira }=setup();
-    ok(await h.bootstrapDemo({}, admin));
+    await loadAll(h);
     const running=(await repo.issueLinks.list()).find((l) => l.state==='RUNNING')!;
     ok(await h.setWorkflowState({ shipmentId: running.shipmentId, state: 'READY_TO_BILL' }));
     expect(jira.labels.get(running.issueKey)).toEqual(new Set(['tidemark', 'dd-ready-to-bill']));
@@ -103,7 +136,7 @@ describe('issue panel context and workflow', () => {
 
   it('derives initial states across the demo', async () => {
     const { h, repo }=setup();
-    ok(await h.bootstrapDemo({}, admin));
+    await loadAll(h);
     const states=new Set((await repo.issueLinks.list()).map((l) => l.state));
     for(const s of ['RUNNING', 'READY_TO_BILL', 'BILLED', 'DISPUTED']) expect(states).toContain(s);
   });
@@ -112,5 +145,14 @@ describe('issue panel context and workflow', () => {
 describe('adf', () => {
   it('builds paragraphs and hard breaks', () => {
     expect(adf('a\nb\n\nc')).toEqual({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }, { type: 'hardBreak' }, { type: 'text', text: 'b' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'c' }] }] });
+  });
+});
+
+describe('linkDemoIssues guards', () => {
+  it('asks for a project when none is chosen, and reports a missing project', async () => {
+    const { h }=setup();
+    ok(await h.bootstrapDemo({ linkJira: false }, admin));
+    expect(ok(await h.linkDemoIssues({}, admin))).toMatchObject({ ok: false, needsProjectChoice: true });
+    expect(ok(await h.linkDemoIssues({ projectKey: 'NOPE' }, admin)).message).toMatch(/not found/);
   });
 });
