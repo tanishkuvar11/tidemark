@@ -152,3 +152,21 @@ Forge resolvers have a fixed 25 s limit (custom timeouts are only for consumer a
 
 ## D35. Resolver responses are plain JSON
 Forge serializes resolver results as JSON, so responses must not carry bigint, Map, Date or class instances. Core keeps exact bigint arithmetic internally; contracts convert at the edge (`toWireAttribution` sends Shapley fractions as decimal strings). The harness round-trips every response through JSON and a unit test asserts it for every read resolver.
+
+## D36. Timing budgets run in their own process
+The heatmap benchmark (450 ms budget for 6×961 cells; about 150 ms alone) failed inside the full run at 740-970 ms while the algorithm was unchanged: the parallel test burst and coverage instrumentation distorted wall time, and even CPU time on a hot laptop. It moved to a `perf` vitest project that `npm test` runs after `core` and `app` in a separate `vitest run`; the budget did not change. Coverage runs leave it out (instrumented code is not timed).
+
+## D37. Billing snapshots
+"Mark ready to bill" freezes the customer-side ledger of the shipment (days, tiers, rates, amounts per container; not explanations or the clock, so re-rendering never changes it). Each version stores `contentHash = sha256(canonicalJson(content))` and `hash = sha256({version, prevHash, contentHash})`, a hash chain: editing any earlier version is detected by `verifySnapshots`. Freezing unchanged content creates nothing. Correcting an event on a frozen shipment freezes the next version and returns a day-level diff. SHA-256 is implemented in plain TypeScript (tested against FIPS vectors and node:crypto) so core stays pure and works in the browser.
+
+## D38. Portal security boundary
+Portal modules (`portalSubheader`, `portalRequestDetail`) use a separate Forge function (`portal-resolver`) that defines only the four portal handlers. Ops handlers also refuse calls whose Forge `accountType` is customer, unlicensed or anonymous. Portal handlers find the caller's customer from their JSM organizations (asApp `GET /rest/servicedeskapi/organization?accountId=`), never from the payload, check every shipment against it (same "not on your account" answer for missing and foreign ids), and return only `customerView` projections built from an allow-list of customer-ledger fields. Tests prove the view is identical whatever the line charges, that no line-only field or line total appears in any portal response, and that every ops handler refuses portal accounts.
+
+## D39. Disputes through JSM
+A portal dispute is recorded first, then raised as a JSM request **as the customer** (asUser; customers may call asUser), so it appears under "My requests" and replies notify them. Ops sees an internal comment on the shipment issue. Decisions use the core state machine; rejections quote the customer-side receipt of each disputed day; the reply is posted as a public request comment as the app. If JSM refuses, the dispute stays recorded and the customer is told. Accepted disputes become credits in Exposure (disputed → unrecoverable); rejected ones are owed again. The Jira label moves to `dd-disputed` while any dispute is open and back to `dd-billed` when none is.
+
+## D40. Daily early warnings
+A `scheduledTrigger` (interval `day`, function timeout 300 s) runs `runEarlyWarnings` as the app: one comment per shipment issue for warnings not posted before. Posted warning ids (`container:scope:firstChargeableDay`) live in the issue property `tidemark-warnings` (and app storage as a fallback), so reruns never repeat a warning. The Forge docs list no portal-notification API, so the customer reminder goes as a public comment on the customer's open portal request for that shipment when there is one, and always appears in the portal statement. Reminders only mention days the customer pays (A27).
+
+## D41. Disputes need an invoiced charge
+Running containers have no `ContainerCharge` yet. A portal dispute on such a container is refused with "still running; you can dispute once invoiced", and the portal response lists `disputableContainerIds` so the UI says so up front.

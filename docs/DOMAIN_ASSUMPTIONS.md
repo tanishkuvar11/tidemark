@@ -56,3 +56,8 @@ Every item below can be set per contract. The **default** is what Tidemark uses 
 | A23 | Is a 12% annual cost of capital a fair default for the financing cost of the float? | 12% | |
 | A24 | Do customers usually pay the undisputed part of an invoice and hold back the disputed days? | Yes | |
 | A25 | Is "early warning" most useful at 72 hours before free time ends? | 72 h | |
+| A26 | Is a customer dispute raised against an invoiced charge (not against days that are still accruing)? | Yes: days on a container become disputable once it is invoiced | |
+| A27 | Should customers only hear about days they themselves will pay for? (Telling them when the line starts charging would reveal the forwarder's terms.) | Yes | |
+| A28 | Is one JSM organization per customer company the right way to say which customer a portal user belongs to? | Yes | |
+| A29 | When a dispute is accepted, is the full disputed amount credited (no partial acceptance)? | Full credit; partial acceptance later if needed | |
+| A30 | Does a billing snapshot cover the customer-side ledger only (what the customer is invoiced), not the line's charges? | Customer side only | |

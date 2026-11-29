@@ -125,3 +125,23 @@
 - Load demo data hit Forge's 25 s limit (about 400 serial storage reads while deriving states, plus Jira calls). States are now derived from one load, and issues are linked in batches of 20 by a separate resolver (D34).
 - After the timed-out first load, Setup hid the load button, so nothing could finish linking. Setup now offers "Finish linking Jira issues" when shipments are unlinked; it reuses issues already in Jira.
 - The ledger failed with "Do not know how to serialize a BigInt": exact Shapley fractions were bigint. They now cross the boundary as decimal strings (D35). The harness and a unit test now check JSON round-trips.
+
+## 2026-11-29 — Layer 5 (built and tested locally; waiting on the scope upgrade and a service space)
+**Built**
+- Core `billing/`: SHA-256 + canonical JSON, versioned hash-chained billing snapshots with verify and day diffs (D37), `customerView` allow-list projection, dispute state machine with receipt-based replies, warning digests with stable ids; Exposure credits accepted disputes; `instantFromLocal` for gate-log times.
+- App: billing service (freeze on "ready to bill", history, `recordEvent` re-freezes), portal service (caller's customer from JSM organizations, every shipment authorized, customer views only; disputes raised as JSM requests as the customer), portal setup (organization per customer), `runEarlyWarnings` + daily `scheduledTrigger` (D40); separate portal Forge function and ops handlers that refuse portal accounts (D38).
+- UI: JSM portal statement + request page, issue-panel billing card/history, dispute decisions, event correction, Setup cards for the portal and the warnings.
+- Test isolation fix: timing budget in its own process (D36).
+
+**Gate L5 so far**
+| Check | Result |
+|---|---|
+| Unit tests: snapshotting, hashing, state machine | pass (core billing 23 tests; SHA-256 against FIPS vectors and node:crypto) |
+| Permission test: customer view never has line costs | pass (line-independence, no line-only field, no line total in any portal response, ops handlers refuse portal accounts) |
+| Trigger test with fixed asOf | pass (one comment per shipment, property recorded, rerun posts nothing, dry run writes nothing, customer reminder on open request) |
+| typecheck / unit tests | pass: 305 + perf |
+| Harness Playwright | pass: 32/32 (10 new for L5); screenshots in `docs/screens/L5/` |
+| `forge lint` | pass (major version approval for the scope change) |
+| Deploy + install upgrade (new JSM scopes) | waiting for the owner's OK |
+| Service space + portal connected | waiting (HUMAN_TODO 7) |
+| REST verification of a dispute request end to end | waiting |

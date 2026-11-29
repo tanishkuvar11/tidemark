@@ -41,6 +41,17 @@ cd E:\Hackathons\Tidemark\app; forge register
 ### 5. Optional: upgrade Node.js to ≥ 24.22.1
 Forge CLI 16 requires Node `^24.22.1`; this machine has 24.18.0, so CLI 14.2.0 is installed and works. If you upgrade Node (https://nodejs.org, LTS installer), tell me and I'll move to CLI 16.
 
+## Layer 5 (customer portal)
+
+### 6. Approve the new permissions (install upgrade)
+L5 adds three Jira Service Management scopes: `read:servicedesk-request` (read service spaces and requests), `write:servicedesk-request` (raise dispute requests and post replies) and `manage:servicedesk-customer` (create one organization per customer and add people to it). Changing scopes is a major version, so the install must be upgraded once, with your OK.
+
+### 7. Create a service space for the customer portal
+In Jira: **Spaces → Create space → Service management** (any template, e.g. "General service management"). Name it e.g. *Tidemark Customer Service*. Then in Tidemark → **Setup → Customer portal → Connect portal**. Tidemark creates an organization per demo customer and adds you to *Brightmart Retail*'s, so the portal shows you Brightmart's statement.
+
+### 8. Optional: a real portal customer
+To see the portal exactly as a customer does, invite a second email address as a customer of the service space (People → Invite customers) and add it to *Brightmart Retail*'s organization. Never use a real customer's address.
+
 ## Later (no action yet)
 
 - 💤 **Teamwork Graph access (L6).** The `graph:connector` module page (Apr 2026) shows no EAP label. I'll test first and only ask you to apply if a call fails.
