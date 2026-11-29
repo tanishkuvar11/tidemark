@@ -146,3 +146,9 @@ Ops to billing states (RUNNING, READY_TO_BILL, BILLED, DISPUTED, SETTLED) are st
 
 ## D33. Surfaces
 Two Custom UI resources: `ledger` (issue panel) and `project` (project page with tabs Simulator / Exposure / Setup; first run opens Setup). Hand-built components on ADS tokens rather than `@atlaskit/*` React components, to keep bundles small (about 115-130 KB gzipped) and avoid the extra CSP needs of runtime styling. The panel finds its shipment from the **server-side** Forge context (`context.extension.issue.key`), never from the client payload.
+
+## D34. Demo linking in batches
+Forge resolvers have a fixed 25 s limit (custom timeouts are only for consumer and scheduled functions). `bootstrapDemo` writes the data and ensures the project; `linkDemoIssues` links or creates up to 20 issues per call, and the UI loops with a progress line. Each batch first looks for existing issues (JQL on the `tidemark` label plus the issue property) so a run that was cut off never duplicates issues. Workflow states are derived from one load of the data, not per shipment.
+
+## D35. Resolver responses are plain JSON
+Forge serializes resolver results as JSON, so responses must not carry bigint, Map, Date or class instances. Core keeps exact bigint arithmetic internally; contracts convert at the edge (`toWireAttribution` sends Shapley fractions as decimal strings). The harness round-trips every response through JSON and a unit test asserts it for every read resolver.

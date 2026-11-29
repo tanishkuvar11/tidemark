@@ -104,7 +104,7 @@
 - The service smoke check read `containers[0]` instead of the hero container (lists are sorted by id). It failed both locally and in Forge, which confirms parity between backends. Fixed.
 - Forge deployed a build with a TypeScript error, so guarded deploys were added (D27).
 
-## 2026-11-29 — Layer 4 (built; waiting on the scope upgrade and the visual check)
+## 2026-11-29 — Layer 4 (live in Jira; waiting on the Exposure check)
 **Built**
 - Core: `fixTheQuote`, `normalizeTiers`, `dwellPercentile`.
 - App: `JiraPort` (Forge implementation + in-memory fake), demo project and issue bootstrap (bulk, idempotent, project-picker fallback), workflow state (labels + property), setup status, panel context from the Forge runtime.
@@ -114,9 +114,14 @@
 **Gate L4 so far**
 | Check | Result |
 |---|---|
-| typecheck / unit tests | pass: 257 |
-| Harness Playwright | pass: 20/20 |
-| `forge deploy` (development) | pass: v4.0.0 (major: scope change) |
-| Install upgrade (grants new Jira scopes) | waiting for the owner's OK |
-| REST check of the bootstrap (project TDM, issues, labels, properties) | waiting |
-| Human visual check | waiting |
+| typecheck / unit tests | pass: 260 |
+| Harness Playwright | pass: 21/21 (responses now round-trip through JSON like Forge) |
+| `forge deploy` (development) | pass: v4.x (major for the scope change) |
+| Install upgrade (grants new Jira scopes) | done with the owner's OK |
+| REST check (read-only): project TDM, issues, labels, properties | pass: 40 issues with label `tidemark` and the `tidemark` property; dd-running 21, dd-ready-to-bill 3, dd-billed 6, dd-disputed 5, dd-settled 5 |
+| Human visual check | Gap Simulator matches the reference (97.1% lose, worst Rs 1,16,500, P80 Rs 56,500); Evidence Ledger on TDM-1 matches (hero +Rs 58,500, shipment gap Rs 1,75,500); Exposure waiting |
+
+**Live fixes found in Jira**
+- Load demo data hit Forge's 25 s limit (about 400 serial storage reads while deriving states, plus Jira calls). States are now derived from one load, and issues are linked in batches of 20 by a separate resolver (D34).
+- After the timed-out first load, Setup hid the load button, so nothing could finish linking. Setup now offers "Finish linking Jira issues" when shipments are unlinked; it reuses issues already in Jira.
+- The ledger failed with "Do not know how to serialize a BigInt": exact Shapley fractions were bigint. They now cross the boundary as decimal strings (D35). The harness and a unit test now check JSON round-trips.
