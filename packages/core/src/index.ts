@@ -1,1 +1,1 @@
-export { coreVersion, greet } from './hello.js';
+export { coreVersion, greet } from './hello';

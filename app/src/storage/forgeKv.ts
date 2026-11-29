@@ -1,5 +1,5 @@
 import { kvs } from '@forge/kvs';
-import type { Kv } from './kv.js';
+import type { Kv } from './kv';
 
 export const forgeKv: Kv={
   async get<T>(key: string) {

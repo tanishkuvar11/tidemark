@@ -1,6 +1,16 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../dist/app", "rootDir": ".", "types": ["node"] },
-  "include": ["src", "test"],
-  "references": [{ "path": "../packages/core" }]
+  "//": "Used by the Forge bundler (ts-loader). Typechecking via project references uses tsconfig.check.json.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
 }

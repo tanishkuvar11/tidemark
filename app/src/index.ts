@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
-import { makeHandlers } from './resolvers/handlers.js';
-import { forgeKv } from './storage/forgeKv.js';
+import { makeHandlers } from './resolvers/handlers';
+import { forgeKv } from './storage/forgeKv';
 
 const handlers=makeHandlers({ kv: forgeKv });
 const resolver=new Resolver();

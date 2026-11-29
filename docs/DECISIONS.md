@@ -46,5 +46,7 @@ Tokens 20 has no `@atlaskit/tokens/css` entry. In Jira, `view.theme.enable()` lo
 ## D12. Forge CLI version pinned to 14.2.0 for now
 `@forge/cli@16` requires Node `^24.22.1` (local is 24.18.0), so v14.2.0 is installed. Upgrading Node to ≥24.22.1 lets us move to CLI 16 (HUMAN_TODO). CLI usage analytics are turned off (`forge settings set usage-analytics false`).
 
-## D13. Open risk: bundling a TypeScript workspace package
+## D13. Bundling a TypeScript workspace package (resolved)
 `@tidemark/core` exposes `src/index.ts` directly. The Forge bundler must transpile it from `node_modules` (symlinked workspace). This is checked at the first `forge deploy`. If it fails, core gets a `tsc` build step to `dist/` with `exports` pointing there.
+
+**Resolved 2026-11-29:** the first `forge deploy` bundled `@tidemark/core` from source. Rules: `app/tsconfig.json` stays a plain (non-composite) config for Forge's ts-loader; relative imports in Forge-bundled code are extensionless.

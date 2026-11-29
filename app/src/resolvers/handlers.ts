@@ -1,6 +1,6 @@
 // Resolver logic with no Forge imports, so the harness and tests can run it with MemoryKv.
 import { coreVersion, greet } from '@tidemark/core';
-import type { Kv } from '../storage/kv.js';
+import type { Kv } from '../storage/kv';
 
 export interface HelloResponse {
   message: string;

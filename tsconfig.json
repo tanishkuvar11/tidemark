@@ -3,7 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "ui-shared" },
-    { "path": "app" },
+    { "path": "app/tsconfig.check.json" },
     { "path": "app/static" },
     { "path": "harness" }
   ]

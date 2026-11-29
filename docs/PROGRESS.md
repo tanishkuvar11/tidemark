@@ -16,10 +16,12 @@
 | `npm run build:static` | ✅ both bundles |
 | Harness Playwright (`npm run screens`) | ✅ 6/6 (light, dark, error × 2 surfaces) |
 | Screenshots in `docs/screens/L0/` | ✅ 6 files |
-| `forge lint` | ⏳ blocked: not logged in |
-| `forge register` / `deploy` / `install` | ⏳ blocked: login + dev site |
-| REST / `forge install list` check | ⏳ blocked: `.env.local` |
-| `forge logs` shows resolver ran | ⏳ blocked |
+| `forge lint` | ✅ no issues |
+| `forge register` / `deploy` / `install` / `install --upgrade` | ✅ app `eb3ab8df…`, v2 on tidemark-dev (Jira) |
+| REST / `forge install list` check | ✅ REST `/myself` 200, JSM `/info` OK; `forge install list` shows Up-to-date |
+| `forge logs` shows resolver ran | ⏳ needs a Jira project + issue to open the panel |
 | Tag `layer-0-green` | ⏳ not yet |
 
 **Deferred:** Forge SQL vs KVS decision (L3 spike), CLI 16 upgrade (needs Node ≥24.22.1).
+
+**Deploy fixes (2026-11-29):** Forge bundles with webpack + ts-loader using `app/tsconfig.json`, so (1) the project-reference config moved to `app/tsconfig.check.json` and `app/tsconfig.json` is a plain config; (2) relative imports in `app/src` and `packages/core/src` are extensionless (webpack doesn't map `.js` to `.ts`). The workspace TypeScript package `@tidemark/core` bundles fine, which closes risk D13.
