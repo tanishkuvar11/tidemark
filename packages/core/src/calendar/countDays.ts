@@ -61,6 +61,42 @@ export interface CountDaysResult {
 
 export const DEFAULT_MAX_DAYS=3660;
 
+export interface Classification {
+  status: DayStatus;
+  index: number | null;
+  reasons: DayReason[];
+}
+
+/**
+ * The free / chargeable / excluded state machine, shared by countDays and the heatmap fast path.
+ * Call it once per day, in order; it remembers how many days have been counted.
+ */
+export function makeClassifier(rule: CountingRule, holidays: ReadonlySet<string>): (date: string, weekday: number) => Classification {
+  const offDays=new Set(rule.weeklyOffDays);
+  const working=rule.dayCounting==='WORKING';
+  let counted=0;
+  return (date, weekday) => {
+    const reasons: DayReason[]=[];
+    const isHoliday=working && holidays.has(date);
+    const isOffDay=working && offDays.has(weekday);
+    if(isHoliday) reasons.push('HOLIDAY');
+    if(isOffDay) reasons.push('WEEKLY_OFF_DAY');
+    const inFreeTime=counted<rule.freeDays;
+    if((isHoliday || isOffDay) && (inFreeTime || rule.exclusionsApplyAfterFreeTime)) {
+      reasons.push(inFreeTime ? 'EXCLUDED_DURING_FREE_TIME' : 'EXCLUDED_AFTER_FREE_TIME');
+      return { status: isHoliday ? 'EXCLUDED_HOLIDAY' : 'EXCLUDED_OFFDAY', index: null, reasons };
+    }
+    counted+=1;
+    if(counted<=rule.freeDays) {
+      reasons.push('WITHIN_FREE_TIME');
+      return { status: 'FREE', index: counted, reasons };
+    }
+    reasons.push('FREE_TIME_EXHAUSTED');
+    if(isHoliday || isOffDay) reasons.push('CHARGED_DESPITE_EXCLUSION');
+    return { status: 'CHARGEABLE', index: counted, reasons };
+  };
+}
+
 /**
  * Lists the days between a start and end instant in the port's local time zone, and marks each one
  * free, chargeable or excluded according to the rule's counting conventions.
@@ -86,40 +122,15 @@ export function countDays(input: CountDaysInput): CountDaysResult {
     return result;
   }
 
-  const offDays=new Set(rule.weeklyOffDays);
-  let counted=0;
-
+  const classifier=makeClassifier(rule, holidays);
   const classify=(date: string, from: DateTime, to: DateTime, fraction: { num: number; den: number }, first: boolean, last: boolean) => {
     const reasons: DayReason[]=[];
     if(first) reasons.push(rule.firstDayConvention==='START_DAY_COUNTS' ? 'START_DAY' : 'NEXT_DAY_CONVENTION');
     if(fraction.num<fraction.den) reasons.push('PARTIAL_DAY');
     if(last && running) reasons.push('RUNNING_TO_AS_OF');
-
-    const isHoliday=rule.dayCounting==='WORKING' && holidays.has(date);
-    const isOffDay=rule.dayCounting==='WORKING' && offDays.has(weekdayOf(date));
-    if(isHoliday) reasons.push('HOLIDAY');
-    if(isOffDay) reasons.push('WEEKLY_OFF_DAY');
-
-    let status: DayStatus;
-    let index: number | null;
-    const inFreeTime=counted<rule.freeDays;
-    if((isHoliday || isOffDay) && (inFreeTime || rule.exclusionsApplyAfterFreeTime)) {
-      status=isHoliday ? 'EXCLUDED_HOLIDAY' : 'EXCLUDED_OFFDAY';
-      index=null;
-      reasons.push(inFreeTime ? 'EXCLUDED_DURING_FREE_TIME' : 'EXCLUDED_AFTER_FREE_TIME');
-    } else {
-      counted+=1;
-      index=counted;
-      if(counted<=rule.freeDays) {
-        status='FREE';
-        reasons.push('WITHIN_FREE_TIME');
-      } else {
-        status='CHARGEABLE';
-        reasons.push('FREE_TIME_EXHAUSTED');
-        if(isHoliday || isOffDay) reasons.push('CHARGED_DESPITE_EXCLUSION');
-      }
-    }
-    result.days.push({ date, index, status, fraction, from: from.toISO() as string, to: to.toISO() as string, reasons });
+    const c=classifier(date, weekdayOf(date));
+    reasons.push(...c.reasons);
+    result.days.push({ date, index: c.index, status: c.status, fraction, from: from.toISO() as string, to: to.toISO() as string, reasons });
   };
 
   if(rule.partialDay==='FULL_DAY') {

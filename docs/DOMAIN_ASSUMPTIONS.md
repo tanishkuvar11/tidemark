@@ -46,3 +46,13 @@ Every item below can be set per contract. The **default** is what Tidemark uses 
 |---|---|---|---|
 | A19 | Holiday tables in the demo are illustrative, not official port holiday lists. | — | |
 | A20 | If event data is wrong (missing discharge, gate-out before discharge), nothing is charged for that clock until it's corrected, and the ledger is marked PARTIAL. | — | |
+
+## Money and cash flow (Layer 2)
+
+| # | Question | Default | Confirm |
+|---|---|---|---|
+| A21 | Does the forwarder pay the line's D&D within 0-2 days of the empty return (so the release isn't blocked)? | Yes | |
+| A22 | Is the customer invoiced about 2 days after the empty return, and does the credit period start from the invoice date? | Yes | |
+| A23 | Is a 12% annual cost of capital a fair default for the financing cost of the float? | 12% | |
+| A24 | Do customers usually pay the undisputed part of an invoice and hold back the disputed days? | Yes | |
+| A25 | Is "early warning" most useful at 72 hours before free time ends? | 72 h | |

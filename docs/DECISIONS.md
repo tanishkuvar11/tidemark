@@ -70,3 +70,25 @@ Amounts are JS `number`s holding integer minor units, checked with `Number.isSaf
 
 ## D17. Golden cases are generated from hand-written Python
 `packages/core/test/golden/build_cases.py` holds the hand-calculated expectations and arithmetic and writes `G*.json`. The engine is never used to produce expected values.
+
+## D18. Gap comparison converts per receipt
+`compareTerms` converts every receipt into the comparison currency on its own (FX date: the receipt date for `EVENT_DATE`, the asOf date for `INVOICE_DATE`). So the totals are exactly the sum of the days, and the gap is exactly the sum of the per-day gaps. FX rates are integer fractions (`num/den`, e.g. 8325/100) with exponent-aware conversion and one rounding (`mulDivRound`). A missing rate produces `FX_RATE_MISSING` and PARTIAL confidence, never an exception. AT_ACTUALS customer ledgers mirror the line ledger with relabelled receipts.
+
+## D19. Heatmap fast path, proven exact
+The heatmap doesn't call `calculate` 2x961 times. Each FULL_DAY rule is priced once per clock start as **prefix sums over integer day numbers** (Hinnant civil-day arithmetic, no Luxon in the loop), so each cell costs O(rules). PRORATE rules use countDays step curves. The free/chargeable/excluded state machine (`makeClassifier`) and pricing (`priceDay`) are **shared** with the engine, so the two paths can't drift apart. A property test checks heatmap cells against `compareTerms` on random term pairs (split/combined/at-actuals, WORKING, NEXT_DAY, PRORATE). Benchmark: 6 container types x 961 cells takes about 110-120 ms in Node. The test fails above 450 ms (3x the 150 ms baseline).
+
+## D20. Attribution dimensions and value function
+Seven dimensions: `freeDays`, `tiers` (tier tables + currency), `dayCounting` (counting mode, weekly off-days, exclusions after free time), `dayBoundaries` (first-day convention + part days; the prompt's list didn't name `partialDay`, so it's grouped here), `tierNumbering`, `structure` (combined vs split vs at-actuals), `fx`.
+- v(S) = gap with dimensions S switched from customer to line values (`hybridTerms`). With all switched, the hybrid prices exactly like the line (v(N)=0, asserted at runtime and property-tested).
+- When structures differ, a rule with no counterpart keeps its own values.
+- Only differing dimensions are players: identical ones are Shapley dummies with exactly 0, so skipping them is exact and cuts evaluations to 2^k.
+- Shapley values are computed exactly as bigint fractions over k!, then rounded by largest remainder to **whole major units (rupees) when the gap is a whole number of them**, otherwise to minor units.
+
+## D21. Exposure conventions
+Cost of capital is in **basis points** (integers; 1200 = 12%), not a float percent. Financing cost = sum of float x days x bp / (365 x 10000): float is piecewise constant between payment dates, unit-days are summed in bigint, with one half-up rounding per charge. Aging is days since the first line payment for charges that still have float. The projection assumes customers pay the undisputed billed balance on the due date (invoice + credit days); disputed amounts stay outstanding. `ContainerCharge` was added to the model as the money view of a container, and `Dispute` gained `amountMinor`/`raisedAt`.
+
+## D22. Demo dataset clock
+`generateDemo({ seed, asOf })` places everything relative to `asOf`. The default demo clock is **2026-12-15 09:00 IST**, so judges, the video and the tests see identical numbers. The hero discharge is snapped to a Monday, so its weekday pattern holds for any `asOf` (tested). Re-anchoring to "today" is possible later; holidays are fixed dates, so non-hero numbers can shift slightly.
+
+## D23. Early warnings
+Running clocks are projected by recalculating at `asOf + horizon`. EXPIRING = the first chargeable day falls within the horizon; CHARGING = already past free time. Each warning carries the line's per-day cost, the customer's per-day recovery on the same date, and the per-day gap.

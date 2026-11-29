@@ -1,4 +1,4 @@
-export const coreVersion='0.1.0-L1';
+export const coreVersion='0.2.0-L2';
 
 export * from './model/schemas';
 export * from './model/money';
@@ -8,7 +8,16 @@ export * from './calendar/countDays';
 export * from './engine/types';
 export * from './engine/explain';
 export * from './engine/calculate';
+export * from './engine/price';
+export * from './model/fx';
 export * from './engine/resolveTerms';
+export * from './gap/compare';
+export * from './gap/scenario';
+export * from './gap/attribution';
+export * from './exposure/exposure';
+export * from './exposure/earlyWarnings';
+export * from './seed/prng';
+export * from './seed/generate';
 
 /** Kept from Layer 0 for the hello resolver. */
 export function greet(name: string): string {

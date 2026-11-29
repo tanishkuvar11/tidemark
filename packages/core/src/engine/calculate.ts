@@ -1,7 +1,7 @@
 import { countDays } from '../calendar/countDays';
 import { localDate, tryParseInstant, isValidZone } from '../calendar/time';
-import { mulDivRound } from '../model/money';
-import type { ChargeRule, Container, ContainerEvent, HolidayCalendar, Port, TariffTier, Terms } from '../model/schemas';
+import type { ChargeRule, Container, ContainerEvent, HolidayCalendar, Port, Terms } from '../model/schemas';
+import { priceDay } from './price';
 import { explain, scopeLabel } from './explain';
 import type { Charge, Ledger, LedgerWarning, Receipt } from './types';
 
@@ -17,14 +17,6 @@ export interface CalculateInput {
 
 export function ruleRef(terms: Terms, rule: ChargeRule): string {
   return `${terms.id}#${rule.scope}`;
-}
-
-export function findTier(tiers: readonly TariffTier[], tierDay: number): { tier: TariffTier; index: number } | undefined {
-  for(let i=0; i<tiers.length; i++) {
-    const t=tiers[i] as TariffTier;
-    if(tierDay>=t.fromDay && (t.toDay===null || tierDay<=t.toDay)) return { tier: t, index: i + 1 };
-  }
-  return undefined;
 }
 
 function clauseFor(terms: Terms, rule: ChargeRule, field: 'freeDays' | 'tiers' | 'dayCounting'): string | undefined {
@@ -154,29 +146,11 @@ function calculateRule(input: CalculateInput, rule: ChargeRule, events: readonly
 
   let missingTierWarned=false;
   for(const d of counted.days) {
-    let status: Receipt['status']=d.status;
-    let tierIndex: number | undefined;
-    let tierFromDay: number | undefined;
-    let tierToDay: number | null | undefined;
-    let rateMinor: number | undefined;
-    let amountMinor=0;
-
-    if(d.status==='CHARGEABLE') {
-      const tierDay=rule.tierNumbering==='ABSOLUTE' ? (d.index as number) : (d.index as number) - rule.freeDays;
-      const hit=tiers ? findTier(tiers, tierDay) : undefined;
-      if(!hit) {
-        status='UNPRICED';
-        if(tiers && !missingTierWarned) {
-          missingTierWarned=true;
-          warnings.push({ code: 'NO_TIER_FOR_DAY', severity: 'warn', scope: rule.scope, message: `${terms.name} has no ${label} tier covering day ${tierDay} for ${container.type}.` });
-        }
-      } else {
-        tierIndex=hit.index;
-        tierFromDay=hit.tier.fromDay;
-        tierToDay=hit.tier.toDay;
-        rateMinor=hit.tier.ratePerDayMinor;
-        amountMinor=d.fraction.num===d.fraction.den ? rateMinor : mulDivRound(rateMinor, d.fraction.num, d.fraction.den);
-      }
+    const priced=priceDay(rule, tiers, d);
+    const { status, tierIndex, tierFromDay, tierToDay, rateMinor, amountMinor }=priced;
+    if(priced.missingTierDay!==undefined && !missingTierWarned) {
+      missingTierWarned=true;
+      warnings.push({ code: 'NO_TIER_FOR_DAY', severity: 'warn', scope: rule.scope, message: `${terms.name} has no ${label} tier covering day ${priced.missingTierDay} for ${container.type}.` });
     }
 
     const field=status==='FREE' ? 'freeDays' : status==='CHARGEABLE' || status==='UNPRICED' ? 'tiers' : 'dayCounting';

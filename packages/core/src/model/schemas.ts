@@ -199,10 +199,14 @@ export type Shipment=z.infer<typeof ShipmentSchema>;
 
 export const DisputeSchema=z.object({
   id: z.string().min(1),
+  /** ContainerCharge.id */
   chargeId: z.string().min(1),
   dayDates: z.array(ISODateSchema).min(1),
   reason: z.string().min(1),
   status: z.enum(['OPEN', 'UNDER_REVIEW', 'ACCEPTED', 'REJECTED']),
+  /** Customer-side amount of the disputed days, fixed when the dispute is raised. */
+  amountMinor: MinorAmountSchema.optional(),
+  raisedAt: ISOInstantSchema.optional(),
 });
 export type Dispute=z.infer<typeof DisputeSchema>;
 
@@ -215,3 +219,23 @@ export const PaymentSchema=z.object({
   paidAt: ISOInstantSchema,
 });
 export type Payment=z.infer<typeof PaymentSchema>;
+
+/**
+ * The money view of one container: what the line charged the forwarder and what the forwarder bills
+ * its customer. Payments reference it by id (Payment.chargeRef).
+ */
+export const ContainerChargeSchema=z.object({
+  id: z.string().min(1),
+  containerId: z.string().min(1),
+  shipmentId: z.string().min(1),
+  customerId: z.string().min(1),
+  lineId: z.string().min(1),
+  currency: CurrencySchema,
+  lineAmountMinor: MinorAmountSchema,
+  customerAmountMinor: MinorAmountSchema,
+  /** When the clock stopped (empty return); absent while running. */
+  closedAt: ISOInstantSchema.optional(),
+  invoicedToCustomerAt: ISOInstantSchema.optional(),
+  customerCreditDays: z.number().int().min(0),
+});
+export type ContainerCharge=z.infer<typeof ContainerChargeSchema>;

@@ -49,3 +49,30 @@
 **Caught during the layer:** an ISO 6346 example written from memory (`TGHU7604307`) was wrong. The hand derivation gives check digit 8; the test was fixed and the derivation added to it.
 
 **Deferred to L2:** AT_ACTUALS mirroring, FX, projections of when free time ends.
+
+## 2026-11-29 — Layer 2 GREEN (gap simulator, attribution, exposure, seed)
+**Built** (`packages/core`)
+- `gap/compare.ts`: `compareTerms` with both ledgers, per-receipt FX conversion, an exact per-day diff with "why" lines, and AT_ACTUALS mirroring.
+- `gap/scenario.ts`: synthetic scenarios and `heatmap` (31x31 default) with worst/best cell, loss share (bp) and the break-even boundary per pickup day. Fast prefix-sum path, proven equal to the engine.
+- `gap/attribution.ts`: 7 dimensions, `hybridTerms`, a pure `shapley()`, and `attributeGap` with largest-remainder rounding and human reasons.
+- `exposure/`: `exposure` (float, billed, collected, disputed, unrecoverable, aging buckets, financing cost to date and in a window, 90-day projection) and `earlyWarnings` (EXPIRING/CHARGING with per-day cost, recovery and gap).
+- `seed/`: deterministic `generateDemo` with 3 fictional lines, 4 fictional customers, 3 real ports (illustrative holidays), 40 shipments, 105 containers covering every state, 48 charges, payments and 16 disputes. Hero shipment `MRDN-NSA-24117 / 3x40HC / Brightmart Retail`.
+- Model: `FxRate`/`FxTable`, `ContainerCharge`, `Dispute.amountMinor`. Engine refactor: shared `priceDay` and `makeClassifier`.
+
+**Hero story** (Brightmart x Meridian, Nhava Sheva, 40HC): line Rs 87,500 vs customer Rs 29,000, so the **gap is Rs 58,500**. Breakdown: rates and tiers Rs 31,167 + free days Rs 16,667 + Sunday/holiday counting Rs 10,666 = Rs 58,500 (exact). Hand-checked in `seed.test.ts`.
+
+**Gate L2**
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm run test:coverage` | pass: 192 tests (1 suite skipped: `fixtures/real`, empty) |
+| Attribution invariants | pass: efficiency (sum = gap, any unit), dummy, symmetry, glove game, v(N)=0 across random structures |
+| Heatmap = engine | pass: property test, 60 random term pairs x 4 cells |
+| Performance | pass: 6 types x 961 cells in about 110-120 ms (fails above 450 ms) |
+| Seed | pass: schema-valid, deterministic, snapshot fingerprint stable, every state covered, at least 3 warnings in 72 h, hero hand-checked |
+| Coverage | pass: core 99.2% lines / 94.3% branches; thresholds for engine, calendar, gap, exposure, seed enforced |
+| Tag `layer-2-green` | done |
+
+**Fixed along the way:** three mistakes in my own new tests (-0 vs +0, a test customer that differed in two dimensions, a property using the global terms). No production code had to change for them.
+
+**Deferred to L4:** the "Fix the quote" search (pure core, built with the simulator UI).

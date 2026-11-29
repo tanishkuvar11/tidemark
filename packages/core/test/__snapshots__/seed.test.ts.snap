@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`generateDemo > snapshot: the dataset fingerprint is stable 1`] = `
+{
+  "charges": 44,
+  "containers": 90,
+  "disputes": 14,
+  "events": 194,
+  "hash": "f1b48ce9",
+  "hero": "MRDU9261111",
+  "payments": 50,
+}
+`;
