@@ -103,3 +103,20 @@
 - The contract's failure-message helper crashed on `undefined` (`JSON.stringify(undefined)`). Caught by a test that feeds the suite a deliberately broken repository. Fixed.
 - The service smoke check read `containers[0]` instead of the hero container (lists are sorted by id). It failed both locally and in Forge, which confirms parity between backends. Fixed.
 - Forge deployed a build with a TypeScript error, so guarded deploys were added (D27).
+
+## 2026-11-29 — Layer 4 (built; waiting on the scope upgrade and the visual check)
+**Built**
+- Core: `fixTheQuote`, `normalizeTiers`, `dwellPercentile`.
+- App: `JiraPort` (Forge implementation + in-memory fake), demo project and issue bootstrap (bulk, idempotent, project-picker fallback), workflow state (labels + property), setup status, panel context from the Forge runtime.
+- UI: Evidence Ledger panel, Gap Simulator (side-by-side terms, live heatmap, scenario ledger, Fix the quote, save), Exposure (KPIs with drill-down, aging bars, early warnings), Setup (first run, project picker, tour, reset).
+- Harness: real handlers + fake Jira; 20 Playwright tests (light/dark screens, empty/loading/error, receipt content, Why? sums to the gap, dispute flow, heatmap equals core after an edit, hover/keyboard, Fix the quote, KPI drill-down, first-run load). Screenshots in `docs/screens/L4/` (reviewed; fixes made: hero container first, two-column editor, legend wording, warnings list capped, issue-key wrapping, Setup message lost on reload).
+
+**Gate L4 so far**
+| Check | Result |
+|---|---|
+| typecheck / unit tests | pass: 257 |
+| Harness Playwright | pass: 20/20 |
+| `forge deploy` (development) | pass: v4.0.0 (major: scope change) |
+| Install upgrade (grants new Jira scopes) | waiting for the owner's OK |
+| REST check of the bootstrap (project TDM, issues, labels, properties) | waiting |
+| Human visual check | waiting |

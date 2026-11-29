@@ -120,3 +120,29 @@ Forge's bundler transpiles without typechecking, and it deployed a build with a 
 
 ## D28. Business "now"
 Services use the demo clock (`meta.demo.asOf`) when demo data is loaded, otherwise the wall clock. Core never reads a clock. Terms are resolved per container from its discharge date.
+
+## D29. Jira integration (L4)
+Endpoints and scopes were confirmed from Atlassian's published OpenAPI spec for Jira v3 (the HTML reference pages render client-side and could not be fetched):
+- `POST /rest/api/3/project` (create project) needs `manage:jira-configuration`. Body: `key`, `name`, `leadAccountId`, `projectTypeKey: software`, `projectTemplateKey: com.pyxis.greenhopper.jira:gh-simplified-kanban-classic`.
+- `POST /rest/api/3/issue/bulk` creates **up to 50 issues** per call, with `properties` on each (scope `write:jira-work`). All 40 demo shipments go in one call.
+- `POST /rest/api/3/search/jql` (enhanced search, `nextPageToken`) with `properties: ['tidemark']` finds existing Tidemark issues (`read:jira-work`).
+- Labels via `PUT /issue/{key}` `update.labels`, issue properties via `PUT /issue/{key}/properties/tidemark`, comments via `POST /issue/{key}/comment` (ADF body); all `write:jira-work`.
+
+Manifest scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `manage:jira-configuration`. The last one is broad (Jira admin). It is only used to create the TDM demo project with one click. If it is missing or refused, Setup falls back to "pick an existing project". This should be revisited in L7 (minimum scopes): it could be dropped if judges are asked to create the project themselves.
+Identity: bootstrap runs **as the user** who clicked "Load demo data" (they own the project they create). Background work in L5 will run as the app.
+Idempotency: issues carry the label `tidemark` and the property `tidemark = { shipmentId, state }`. Re-running bootstrap finds them by JQL and creates only the missing ones.
+
+## D30. Workflow state without custom workflows
+Ops to billing states (RUNNING, READY_TO_BILL, BILLED, DISPUTED, SETTLED) are stored in app storage on the issue link, mirrored to Jira as a label (`dd-running`, `dd-ready-to-bill`, ...; Jira labels cannot contain spaces) and to the `tidemark` issue property (with the previous state). The panel shows a status lozenge ("D&D: Ready to bill"). Changing Jira workflow schemes programmatically is out of scope. The initial state is derived from the data (open clock, then open dispute, then unbilled, then uncollected, then settled).
+
+## D31. Data-viz palette (validated with the dataviz skill's validator)
+- **Heatmap:** diverging, loss (warm) to neutral midpoint to customer pays more (cool), interpolated in OKLab. Poles light `#AE2E24`/`#1558BC`, dark `#F15B50`/`#4688EC`: all checks pass (lightness band, chroma, CVD ΔE ≥ 23, normal ΔE ≥ 30, contrast ≥ 3:1). The midpoint follows the theme. A floor keeps the smallest non-zero gaps distinguishable from exactly zero. Secondary encodings: break-even contour, exact amounts in tooltips and the scenario ledger, keyboard access.
+- **Day cells:** an ordinal tier ramp (sequential, monotonic lightness; light `#F5A962`→`#E06C00`→`#AE2E24`, dark `#8F4500`→`#E2711A`→`#FBB47A`). Three warm hues cannot meet the categorical ΔE ≥ 15 floor inside the lightness band (validator runs logged in L4), so the tier digit is printed in every cell, plus a legend and the receipt drawer. Excluded days are hatched, unpriced days dashed: colour is never the only signal.
+- **Aging bars:** a 5-step sequential blue ramp, reversed for dark, with a legend and amounts on hover.
+- All other colours are ADS tokens (`var(--ds-*)`); the host theme is applied with `view.theme.enable()`.
+
+## D32. Tier normalisation and Fix the quote
+`normalizeTiers` drops tiers that lie entirely inside free days (they are never charged), so free days and rates are independent knobs, and pricing is identical (tested). This changed the hero split to free days Rs 27,167 / rates Rs 20,667 / Sunday counting Rs 10,666 (same Rs 58,500 total). Fix the quote searches single knobs as a commercial manager would quote them: fewer free days on every clock, a % on every rate, matching the line on one dimension, one tier's rate, or counting conventions. Closing fixes are ranked by size of change, then partial fixes by the share of the gap they close. The target cell is the P80 of the customer's observed dwell (nearest rank).
+
+## D33. Surfaces
+Two Custom UI resources: `ledger` (issue panel) and `project` (project page with tabs Simulator / Exposure / Setup; first run opens Setup). Hand-built components on ADS tokens rather than `@atlaskit/*` React components, to keep bundles small (about 115-130 KB gzipped) and avoid the extra CSP needs of runtime styling. The panel finds its shipment from the **server-side** Forge context (`context.extension.issue.key`), never from the client payload.
