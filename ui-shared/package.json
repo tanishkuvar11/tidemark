@@ -1,0 +1,10 @@
+{
+  "name": "@tidemark/ui-shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": { "react": "^18.3.1" },
+  "dependencies": { "@atlaskit/tokens": "*" }
+}

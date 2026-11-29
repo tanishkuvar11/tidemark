@@ -1,0 +1,35 @@
+modules:
+  jira:issuePanel:
+    - key: tidemark-ledger-panel
+      resource: ledger
+      resolver:
+        function: resolver
+      title: Tidemark — Evidence Ledger
+      icon: resource:ledger;icon.svg
+      viewportSize: large
+  jira:projectPage:
+    - key: tidemark-project-page
+      resource: simulator
+      resolver:
+        function: resolver
+      title: Tidemark
+      icon: resource:simulator;icon.svg
+      layout: native
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: ledger
+    path: static/build/ledger
+  - key: simulator
+    path: static/build/simulator
+permissions:
+  scopes:
+    - storage:app
+  content:
+    styles:
+      - unsafe-inline
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

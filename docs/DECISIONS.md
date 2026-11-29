@@ -1,0 +1,50 @@
+# Architecture decisions and doc-vs-prompt differences
+
+Docs read on 2026-11-29 (developer.atlassian.com/platform/forge, "last updated" dates noted).
+
+## D1. Forge runtime: `nodejs24.x`
+Manifest reference (updated 24 Nov 2026) lists `nodejs24.x` as recommended (`nodejs22.x`, `nodejs20.x` also allowed). Local Node is v24.18.0, which matches.
+
+## D2. Package manager: npm workspaces
+pnpm isn't installed. npm workspaces are the lowest-risk choice for Forge bundling. Workspaces: `packages/core`, `app`, `ui-shared`, `harness`, `app/static/*`.
+
+## D3. Date library: Luxon
+Has first-class IANA zones, ISO parsing with offsets and DST-correct day arithmetic, and works in Node and the browser (the simulator runs core client-side). Core never reads the system clock; `asOf` is always passed in.
+
+## D4. Storage
+- L0 spike uses **KVS** (`@forge/kvs`, scope `storage:app`; KVS page updated 25 Nov 2026).
+- **Forge SQL** (`@forge/sql`, `migrationRunner.enqueue(...).run()`) is documented without a Preview label, but it needs a `sql` module in the manifest (a major-version change) and the page doesn't explicitly say "GA". **Decision deferred to L3:** spike SQL first; fall back to KVS + custom entities. All access goes through the `Repository` interface, so either works.
+
+## D5. Module shapes confirmed
+| Need | Module | Notes |
+|---|---|---|
+| Evidence Ledger | `jira:issuePanel` | Custom UI = `resource` + `title` + `icon` (+ `resolver.function`). No Preview label. |
+| Simulator / Exposure | `jira:projectPage` | Custom UI supports `layout: native\|blank` and sub-`pages`. No Preview label. |
+| Early warnings | `scheduledTrigger` | `interval: day`; function `timeoutSeconds` 1–900 (default 55). |
+| Portal | `jiraServiceManagement:portalRequestDetail` (and siblings) | `unlicensedAccess: [customer]` lets portal customers see it. Exact key form to be confirmed in L5. |
+| Teamwork Graph | `graph:connector` + `@forge/teamwork-graph` | Requires `name`, `icons.light/dark`, `objectTypes`, `datasource.onConnectionChange.function`. Example scopes `write/read/delete:object:jira`. No EAP label on the page (Apr 2026). Detailed in L6. |
+| Theming | `view.theme.enable()` from `@forge/bridge` | Plus `@atlaskit/tokens`. |
+
+## D6. Custom UI CSP
+All assets are bundled into each `static/<surface>/build` with relative paths (Vite `base: './'`). No CDNs, no `fetch` to external hosts from the UI; everything goes through `invoke`.
+
+## D7. Distribution
+Sharing is set in the Developer Console (Distribution → Distribution controls), not the CLI. Apps with licensing enabled can't be shared by link, so **don't enable `app.licensing`**.
+
+## D8. Code style
+No spaces around `=`, comparison operators (owner's preference). No Prettier. If ESLint is added later, the spacing rules (`space-infix-ops`, `@stylistic/space-infix-ops`) stay off.
+
+## D9. Custom UI build layout
+One Vite workspace (`app/static`) builds each surface with `vite build --mode <surface>` into `app/static/build/<surface>/` (each has its own `index.html`, as Forge requires). Manifest resources point at `static/build/<surface>`. This avoids one npm package per surface.
+
+## D10. Harness runs real resolver code
+Resolver logic lives in `app/src/resolvers/handlers.ts` with no Forge imports, behind a `Kv` port. `app/src/index.ts` wires it to `@forge/resolver` + `@forge/kvs`; the harness aliases `@forge/bridge` to `harness/src/mockBridge.ts`, which calls the same handlers against `MemoryKv`. The harness supports `?surface=`, `?theme=light|dark` and `?state=loading|error`.
+
+## D11. ADS theming (`@atlaskit/tokens` 20.x)
+Tokens 20 has no `@atlaskit/tokens/css` entry. In Jira, `view.theme.enable()` loads the host theme. In the harness, the mock calls `setGlobalTheme` from `@atlaskit/tokens/set-global-theme`. The manifest allows `permissions.content.styles: unsafe-inline` for Atlaskit's runtime styles.
+
+## D12. Forge CLI version pinned to 14.2.0 for now
+`@forge/cli@16` requires Node `^24.22.1` (local is 24.18.0), so v14.2.0 is installed. Upgrading Node to ≥24.22.1 lets us move to CLI 16 (HUMAN_TODO). CLI usage analytics are turned off (`forge settings set usage-analytics false`).
+
+## D13. Open risk: bundling a TypeScript workspace package
+`@tidemark/core` exposes `src/index.ts` directly. The Forge bundler must transpile it from `node_modules` (symlinked workspace). This is checked at the first `forge deploy`. If it fails, core gets a `tsc` build step to `dist/` with `exports` pointing there.

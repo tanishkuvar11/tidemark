@@ -1,0 +1,28 @@
+{
+  "name": "tidemark",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "packages/core",
+    "ui-shared",
+    "app/static",
+    "app",
+    "harness"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "build:static": "npm run build -w @tidemark/static",
+    "harness": "npm run dev -w @tidemark/harness",
+    "screens": "npm run screens -w @tidemark/harness"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vitest/coverage-v8": "^3.2.7",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

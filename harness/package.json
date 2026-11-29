@@ -1,0 +1,19 @@
+{
+  "name": "@tidemark/harness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5199 --strictPort",
+    "screens": "playwright test"
+  },
+  "dependencies": {
+    "@tidemark/app": "*",
+    "@tidemark/core": "*",
+    "@tidemark/static": "*",
+    "@atlaskit/tokens": "*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

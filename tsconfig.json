@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "ui-shared" },
+    { "path": "app" },
+    { "path": "app/static" },
+    { "path": "harness" }
+  ]
+}

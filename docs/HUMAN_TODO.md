@@ -1,0 +1,51 @@
+# HUMAN_TODO — actions waiting on you
+
+Status key: ⏳ waiting · ✅ done · 💤 not needed yet
+
+## Needed now (blocks the Layer 0 gate)
+
+### 1. ⏳ Log in to the Forge CLI
+The Forge CLI (`@forge/cli`) has been installed globally on this machine. You still need to log in:
+1. Go to https://id.atlassian.com/manage/api-tokens → **Create API token** → name it `forge-tidemark` → copy it.
+2. In a terminal, run:
+   ```powershell
+   forge login
+   ```
+   Enter your Atlassian account email and paste the token.
+3. Confirm with:
+   ```powershell
+   forge whoami
+   ```
+
+### 2. ⏳ Create a developer site with Jira + Jira Service Management
+1. Go to https://go.atlassian.com/cloud-dev and sign in with the same Atlassian account.
+2. Create a site (suggested name `tidemark-dev` → `tidemark-dev.atlassian.net`).
+3. Add **Jira** and **Jira Service Management** to the site (both have free developer licences).
+4. Tell me the site URL.
+
+### 3. ⏳ REST credentials for automated checks
+Create the file `.env.local` at the repo root (it is git-ignored) with:
+```
+ATLASSIAN_SITE=tidemark-dev.atlassian.net
+ATLASSIAN_EMAIL=<your atlassian email>
+ATLASSIAN_API_TOKEN=<an API token; can be the same one as step 1>
+```
+These are used only to verify state (issues created, properties set). They are never committed.
+
+### 4. ⏳ Register + deploy + install (after 1–3)
+Once logged in, tell me and I'll run `forge register`, `forge deploy` and `forge install` myself. If `forge register` prompts interactively and I can't answer it, run it yourself:
+```powershell
+cd E:\Hackathons\Tidemark\app; forge register
+```
+
+### 5. Optional: upgrade Node.js to ≥ 24.22.1
+Forge CLI 16 requires Node `^24.22.1`; this machine has 24.18.0, so CLI 14.2.0 is installed and works. If you upgrade Node (https://nodejs.org, LTS installer), tell me and I'll move to CLI 16.
+
+## Later (no action yet)
+
+- 💤 **Teamwork Graph access (L6).** The `graph:connector` module page (Apr 2026) shows no EAP label. I'll test first and only ask you to apply if a call fails.
+- 💤 **Rovo-enabled site (L6 stretch).** Only if we build the Rovo agent.
+- 💤 **Enable sharing (L7).** developer.atlassian.com/console → Tidemark → Distribution → Distribution controls → Edit → "Sharing", then copy the installation link.
+- 💤 **Domain documents from the expert.** Line tariff, a customer's D&D terms, matching invoices, container event dates, one real loss story → put in `fixtures/real/` (git-ignored).
+- 💤 **Demo video (L8).** I'll write the script and shot list.
+- 💤 **Visual check (L0 gate, after deploy):** Open any issue and confirm you see "Tidemark hello".
