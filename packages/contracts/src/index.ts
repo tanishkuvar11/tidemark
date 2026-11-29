@@ -6,6 +6,10 @@ import {
   ISOInstantSchema,
   MinorAmountSchema,
   type Attribution,
+  type BillingSnapshot,
+  type CustomerContainerView,
+  EventKindSchema,
+  type SnapshotDiff,
   type Container,
   type ContainerCharge,
   type ContainerEvent,
@@ -52,9 +56,17 @@ export type IssueLink=z.infer<typeof IssueLinkSchema>;
 /** Identity and location supplied by the Forge runtime (never by the client payload). */
 export interface CallContext {
   accountId?: string;
+  /** From the Forge context: 'licensed' for Jira users; 'customer', 'unlicensed' or 'anonymous' on the portal. */
+  accountType?: string;
   issueKey?: string;
   projectKey?: string;
+  /** JSM portal modules: the customer request the module is shown on. */
+  requestKey?: string;
+  moduleKey?: string;
 }
+
+/** Account types that may only reach the portal handlers. */
+export const PORTAL_ACCOUNT_TYPES=['customer', 'unlicensed', 'anonymous'] as const;
 
 // ---------- inputs ----------
 
@@ -78,6 +90,14 @@ export const UpsertTermsInput=z.object({ terms: z.unknown() }).strict();
 export const RaiseDisputeInput=z.object({ chargeId: z.string().min(1), days: z.array(ISODateSchema).min(1, 'Select at least one day'), reason: z.string().trim().min(5, 'Please give a reason of at least 5 characters').max(2000) }).strict();
 export const ResolveDisputeInput=z.object({ disputeId: z.string().min(1), status: z.enum(['UNDER_REVIEW', 'ACCEPTED', 'REJECTED']), note: z.string().max(2000).optional() }).strict();
 export const RecordPaymentInput=z.object({ chargeRef: z.string().min(1), party: z.enum(['LINE', 'CUSTOMER']), amountMinor: MinorAmountSchema.refine((n) => n>0, 'Amount must be positive'), paidAt: ISOInstantSchema }).strict();
+
+export const ShipmentIdInput=z.object({ shipmentId: z.string().min(1) }).strict();
+export const FreezeSnapshotInput=z.object({ shipmentId: z.string().min(1), reason: z.string().trim().min(3).max(200).optional() }).strict();
+export const RecordEventInput=z.object({ containerId: z.string().min(1), kind: EventKindSchema, at: ISOInstantSchema, note: z.string().max(500).optional() }).strict();
+export const RunEarlyWarningsInput=z.object({ asOf: ISOInstantSchema.optional(), horizonDays: z.number().int().min(1).max(14).default(3), dryRun: z.boolean().optional() }).strict();
+export const PortalSetupInput=z.object({ serviceDeskId: z.string().min(1).optional(), requestTypeId: z.string().min(1).optional(), previewAs: z.string().min(1).optional() }).strict();
+export const PortalLedgerInput=z.object({ shipmentId: z.string().min(1).optional() }).strict();
+export const PortalRaiseDisputeInput=z.object({ containerId: z.string().min(1), days: z.array(ISODateSchema).min(1, 'Select at least one day').max(60), reason: z.string().trim().min(5, 'Please give a reason of at least 5 characters').max(2000) }).strict();
 
 export type BootstrapDemoRequest=z.input<typeof BootstrapDemoInput>;
 export type LedgerRequest=z.input<typeof LedgerInput>;
@@ -138,9 +158,21 @@ export interface ContainerComparison {
   disputes: Dispute[];
 }
 
+/** The latest billing snapshot of a shipment, and whether today's ledger still matches it. */
+export interface BillingStatus {
+  version: number;
+  hash: string;
+  createdAt: string;
+  reason: string;
+  totalMinor: number;
+  currency: string;
+  matchesLatest: boolean;
+}
+
 export interface LedgerResponse {
   asOf: string;
   state: WorkflowState;
+  billing?: BillingStatus;
   shipment: Shipment;
   customer: Customer | undefined;
   line: Line | undefined;
@@ -207,6 +239,127 @@ export interface UpsertTermsResponse {
 
 export interface DisputeResponse {
   dispute: Dispute;
+  /** Whether the customer was told (public comment on their portal request). */
+  notified?: boolean;
+  notifyError?: string;
+}
+
+export interface FreezeResponse {
+  snapshot: BillingSnapshot;
+  created: boolean;
+  /** Difference from the previous version, when a new version was created. */
+  diff?: SnapshotDiff;
+}
+
+export interface SnapshotsResponse {
+  shipmentId: string;
+  versions: BillingSnapshot[];
+  /** diffs[i] compares versions[i] with versions[i + 1]. */
+  diffs: SnapshotDiff[];
+  verified: { ok: true } | { ok: false; version: number; problem: string };
+  /** Today's ledger against the latest version (undefined when nothing is frozen yet). */
+  pending?: SnapshotDiff;
+}
+
+export interface RecordEventResponse {
+  event: ContainerEvent;
+  replaced: boolean;
+  /** Set when the shipment had a billing snapshot: the new version, or the unchanged one. */
+  billing?: FreezeResponse;
+}
+
+export interface EarlyWarningRun {
+  asOf: string;
+  horizonDays: number;
+  warnings: number;
+  posted: { shipmentId: string; issueKey?: string; warningIds: string[]; text: string; customerNotified: boolean }[];
+  /** Warnings already posted on an earlier run. */
+  alreadyPosted: number;
+  dryRun: boolean;
+  errors: string[];
+}
+
+// ---------- customer portal (JSM). Never carries line costs or margins. ----------
+
+export interface PortalCustomerRef {
+  id: string;
+  name: string;
+}
+
+export interface PortalContextResponse {
+  configured: boolean;
+  customers: PortalCustomerRef[];
+  message?: string;
+}
+
+export interface PortalDispute {
+  id: string;
+  containerId: string;
+  dayDates: string[];
+  reason: string;
+  status: Dispute['status'];
+  amountMinor: number;
+  raisedAt?: string;
+  resolvedAt?: string;
+  reply?: string;
+  requestKey?: string;
+}
+
+export interface PortalShipment {
+  shipmentId: string;
+  blNumber: string;
+  customerName: string;
+  vesselVoyage: string;
+  portName: string;
+  containers: number;
+  totalMinor: number;
+  currency: string;
+  openDisputes: number;
+  /** "Return MRDU… by Wed 16 Dec to avoid detention of ₹5,000/day." */
+  reminders: string[];
+}
+
+export interface PortalShipmentsResponse {
+  asOf: string;
+  customers: PortalCustomerRef[];
+  shipments: PortalShipment[];
+}
+
+export interface PortalLedgerResponse {
+  asOf: string;
+  shipment: { id: string; blNumber: string; vesselVoyage: string; portName: string; timeZone: string };
+  customerName: string;
+  containers: CustomerContainerView[];
+  disputes: PortalDispute[];
+  /** Containers with an invoiced charge; days on others are still accruing and cannot be disputed yet. */
+  disputableContainerIds: string[];
+  billed?: { version: number; hash: string; totalMinor: number; createdAt: string };
+  /** Set when the module is shown on a request that carries a Tidemark dispute. */
+  focusDisputeId?: string;
+}
+
+export interface PortalDisputeResponse {
+  dispute: PortalDispute;
+  requestKey?: string;
+  message: string;
+}
+
+export interface PortalServiceDesk {
+  id: string;
+  projectKey: string;
+  projectName: string;
+}
+
+export interface PortalSetupResponse {
+  ok: boolean;
+  message: string;
+  serviceDesks: PortalServiceDesk[];
+  serviceDeskId?: string;
+  projectKey?: string;
+  requestTypeId?: string;
+  requestTypeName?: string;
+  organizations: { customerId: string; customerName: string; organizationId: string }[];
+  previewAs?: string;
 }
 
 export interface PaymentResponse {

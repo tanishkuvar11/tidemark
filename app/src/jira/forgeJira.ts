@@ -1,5 +1,5 @@
 import api, { route } from '@forge/api';
-import { adf, JiraError, type JiraPort, type JiraProject } from './port';
+import { adf, JiraError, type JiraPort, type JiraProject, type Organization } from './port';
 
 type Requester=ReturnType<typeof api.asUser> | ReturnType<typeof api.asApp>;
 
@@ -98,6 +98,57 @@ export function forgeJira(as: 'user' | 'app'): JiraPort {
     },
     async addComment(issueKey, text) {
       await call(route`/rest/api/3/issue/${issueKey}/comment`, 'Add comment', { method: 'POST', body: { body: adf(text) } });
+    },
+    async getProperty(issueKey, key) {
+      try {
+        return (await call<{ value?: unknown }>(route`/rest/api/3/issue/${issueKey}/properties/${key}`, 'Get issue property')).value;
+      } catch(e) {
+        if(e instanceof JiraError && e.status===404) return undefined;
+        throw e;
+      }
+    },
+
+    // ----- Jira Service Management: /rest/servicedeskapi (scopes read/write:servicedesk-request, manage:servicedesk-customer) -----
+    async listServiceDesks() {
+      const res=await call<{ values: { id: string; projectKey: string; projectName: string }[] }>(route`/rest/servicedeskapi/servicedesk?limit=50`, 'List service desks');
+      return res.values.map((d) => ({ id: String(d.id), projectKey: d.projectKey, projectName: d.projectName }));
+    },
+    async listRequestTypes(serviceDeskId) {
+      const res=await call<{ values: { id: string; name: string }[] }>(route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype?limit=100`, 'List request types');
+      return res.values.map((t) => ({ id: String(t.id), name: t.name }));
+    },
+    async listOrganizations() {
+      const out: Organization[]=[];
+      for(let start=0; start<1000; start+=50) {
+        const res=await call<{ values: Organization[]; isLastPage?: boolean }>(route`/rest/servicedeskapi/organization?start=${start}&limit=50`, 'List organizations');
+        out.push(...res.values.map((o) => ({ id: String(o.id), name: o.name })));
+        if(res.isLastPage!==false || res.values.length===0) break;
+      }
+      return out;
+    },
+    async createOrganization(name) {
+      const o=await call<Organization>(route`/rest/servicedeskapi/organization`, 'Create organization', { method: 'POST', body: { name } });
+      return { id: String(o.id), name: o.name };
+    },
+    async addOrganizationToServiceDesk(serviceDeskId, organizationId) {
+      await call(route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/organization`, 'Add organization to service desk', { method: 'POST', body: { organizationId: Number(organizationId) } });
+    },
+    async addUsersToOrganization(organizationId, accountIds) {
+      await call(route`/rest/servicedeskapi/organization/${organizationId}/user`, 'Add users to organization', { method: 'POST', body: { accountIds } });
+    },
+    async organizationsOf(accountId) {
+      const res=await call<{ values: Organization[] }>(route`/rest/servicedeskapi/organization?accountId=${accountId}&limit=50`, 'Organizations of user');
+      return res.values.map((o) => ({ id: String(o.id), name: o.name }));
+    },
+    async createRequest(r) {
+      const res=await call<{ issueId: string; issueKey: string }>(route`/rest/servicedeskapi/request`, 'Create customer request', {
+        method: 'POST',
+        body: { serviceDeskId: r.serviceDeskId, requestTypeId: r.requestTypeId, requestFieldValues: { summary: r.summary, description: r.description } },
+      });
+      return { id: String(res.issueId), key: res.issueKey };
+    },
+    async addRequestComment(issueKey, text, isPublic) {
+      await call(route`/rest/servicedeskapi/request/${issueKey}/comment`, 'Comment on request', { method: 'POST', body: { body: text, public: isPublic } });
     },
   };
 }

@@ -34,6 +34,32 @@ export interface JiraPort {
   setLabels(issueKey: string, add: string[], remove: string[]): Promise<void>;
   setProperty(issueKey: string, key: string, value: unknown): Promise<void>;
   addComment(issueKey: string, text: string): Promise<void>;
+  getProperty(issueKey: string, key: string): Promise<unknown>;
+
+  // ----- Jira Service Management (customer portal) -----
+  listServiceDesks(): Promise<ServiceDesk[]>;
+  listRequestTypes(serviceDeskId: string): Promise<{ id: string; name: string }[]>;
+  listOrganizations(): Promise<Organization[]>;
+  createOrganization(name: string): Promise<Organization>;
+  addOrganizationToServiceDesk(serviceDeskId: string, organizationId: string): Promise<void>;
+  addUsersToOrganization(organizationId: string, accountIds: string[]): Promise<void>;
+  /** Organizations an account belongs to (how Tidemark knows which customer a portal user is). */
+  organizationsOf(accountId: string): Promise<Organization[]>;
+  /** Raises a customer request; as the calling customer when the port runs as the user. */
+  createRequest(r: { serviceDeskId: string; requestTypeId: string; summary: string; description: string }): Promise<JiraIssueRef>;
+  /** Comment on a customer request. Public comments are visible to (and notify) the customer. */
+  addRequestComment(issueKey: string, text: string, isPublic: boolean): Promise<void>;
+}
+
+export interface ServiceDesk {
+  id: string;
+  projectKey: string;
+  projectName: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
 }
 
 export class JiraError extends Error {
@@ -56,19 +82,49 @@ export function adf(text: string) {
 
 // ---------- in-memory fake (tests and harness) ----------
 
-export function createFakeJira(opts: { canCreateProjects?: boolean; existingProjects?: JiraProject[] }={}): JiraPort & { comments: Map<string, string[]>; labels: Map<string, Set<string>>; props: Map<string, unknown> } {
+export interface FakeJiraState {
+  comments: Map<string, string[]>;
+  labels: Map<string, Set<string>>;
+  props: Map<string, unknown>;
+  organizations: Map<string, Organization & { members: Set<string>; serviceDesks: Set<string> }>;
+  requests: { key: string; serviceDeskId: string; requestTypeId: string; summary: string; description: string; reporter: string }[];
+  requestComments: Map<string, { text: string; isPublic: boolean }[]>;
+  failRequests: boolean;
+  /** A view of the same state acting as one account (models asUser calls from a portal customer). */
+  asAccount(accountId: string): JiraPort;
+}
+
+/** In-memory Jira + JSM for tests and the harness. */
+export function createFakeJira(opts: { canCreateProjects?: boolean; existingProjects?: JiraProject[]; serviceDesks?: ServiceDesk[]; requestTypes?: { id: string; name: string }[] }={}): JiraPort & FakeJiraState {
   const projects=new Map<string, JiraProject>((opts.existingProjects ?? []).map((p) => [p.key, p]));
   const issues: (JiraIssueRef & { projectId: string; summary: string; shipmentId?: string })[]=[];
   const labels=new Map<string, Set<string>>();
   const props=new Map<string, unknown>();
   const comments=new Map<string, string[]>();
+  const organizations: FakeJiraState['organizations']=new Map();
+  const requests: FakeJiraState['requests']=[];
+  const requestComments: FakeJiraState['requestComments']=new Map();
+  const serviceDesks=opts.serviceDesks ?? [];
+  const requestTypes=opts.requestTypes ?? [{ id: '10', name: 'Emailed request' }, { id: '11', name: 'Raise a D&D dispute' }];
+  let nextOrg=1;
+  const reqCounters=new Map<string, number>();
   let nextProject=10000;
   let nextIssue=10000;
   const counters=new Map<string, number>();
-  return {
+  const make=(actingAs: string): JiraPort & FakeJiraState => ({
     comments,
     labels,
     props,
+    organizations,
+    requests,
+    requestComments,
+    get failRequests() {
+      return state.failRequests;
+    },
+    set failRequests(v: boolean) {
+      state.failRequests=v;
+    },
+    asAccount: (accountId: string) => make(accountId),
     async getProject(key) {
       return projects.get(key) ?? null;
     },
@@ -115,5 +171,54 @@ export function createFakeJira(opts: { canCreateProjects?: boolean; existingProj
     async addComment(key, text) {
       comments.set(key, [...(comments.get(key) ?? []), text]);
     },
-  };
+    async getProperty(key, k) {
+      return props.get(`${key}:${k}`);
+    },
+    async listServiceDesks() {
+      return serviceDesks;
+    },
+    async listRequestTypes(serviceDeskId) {
+      if(!serviceDesks.some((d) => d.id===serviceDeskId)) throw new JiraError(404, 'Service desk not found');
+      return requestTypes;
+    },
+    async listOrganizations() {
+      return [...organizations.values()].map(({ id, name }) => ({ id, name }));
+    },
+    async createOrganization(name) {
+      if([...organizations.values()].some((o) => o.name===name)) throw new JiraError(400, 'An organization with this name already exists.');
+      const o={ id: String(nextOrg++), name, members: new Set<string>(), serviceDesks: new Set<string>() };
+      organizations.set(o.id, o);
+      return { id: o.id, name };
+    },
+    async addOrganizationToServiceDesk(serviceDeskId, organizationId) {
+      const o=organizations.get(organizationId);
+      if(!o) throw new JiraError(404, 'Organization not found');
+      o.serviceDesks.add(serviceDeskId);
+    },
+    async addUsersToOrganization(organizationId, accountIds) {
+      const o=organizations.get(organizationId);
+      if(!o) throw new JiraError(404, 'Organization not found');
+      for(const a of accountIds) o.members.add(a);
+    },
+    async organizationsOf(accountId) {
+      return [...organizations.values()].filter((o) => o.members.has(accountId)).map(({ id, name }) => ({ id, name }));
+    },
+    async createRequest(r) {
+      if(state.failRequests) throw new JiraError(503, 'Service desk unavailable');
+      const desk=serviceDesks.find((d) => d.id===r.serviceDeskId);
+      if(!desk) throw new JiraError(404, 'Service desk not found');
+      const seq=(reqCounters.get(desk.projectKey) ?? 0) + 1;
+      reqCounters.set(desk.projectKey, seq);
+      const key=`${desk.projectKey}-${seq}`;
+      requests.push({ key, ...r, reporter: actingAs });
+      return { id: String(90000 + requests.length), key };
+    },
+    async addRequestComment(key, text, isPublic) {
+      if(state.failRequests) throw new JiraError(503, 'Service desk unavailable');
+      if(!requests.some((x) => x.key===key)) throw new JiraError(404, 'Request not found');
+      requestComments.set(key, [...(requestComments.get(key) ?? []), { text, isPublic }]);
+    },
+  });
+  const state={ failRequests: false };
+  return make('app');
 }

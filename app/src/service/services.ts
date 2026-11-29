@@ -2,8 +2,17 @@
 // No Forge imports: the same code runs in Forge, in tests and in the harness.
 import {
   addDays,
+  acceptanceReply,
   attributeGap,
   compareTerms,
+  customerView,
+  DisputeTransitionError,
+  nextSnapshot,
+  rejectionReply,
+  snapshotContent,
+  transitionDispute,
+  type BillingSnapshot,
+  type CustomerContainerView,
   daysBetween,
   earlyWarnings,
   exposure,
@@ -22,6 +31,7 @@ import {
 } from '@tidemark/core';
 import { toWireAttribution, WORKFLOW_JIRA_LABEL, type CallContext, type IssueLink, type JiraLinkResult, type JiraProjectOption, type SetupStatus, type WorkflowState } from '@tidemark/contracts';
 import type {
+  BillingStatus,
   BootstrapDemoResponse,
   ContainerComparison,
   DisputeResponse,
@@ -42,8 +52,10 @@ export interface Ctx {
   now: () => string;
   /** Unique id source (randomUUID in production, deterministic in tests). */
   newId: () => string;
-  /** Jira access; absent in pure tests. */
+  /** Jira access as the calling user; absent in pure tests. */
   jira?: JiraPort;
+  /** Jira access as the app (background work, and portal calls that need more than a customer may do). */
+  jiraApp?: JiraPort;
   /** Who and where, from the Forge runtime. */
   call?: CallContext;
 }
@@ -312,13 +324,13 @@ export async function resetDemo(ctx: Ctx): Promise<{ cleared: true }> {
 
 // ---------- shared loading ----------
 
-interface World {
+export interface World {
   terms: Terms[];
   port: Port;
   calendar?: HolidayCalendar;
 }
 
-async function worldFor(ctx: Ctx, portCode: string): Promise<World> {
+export async function worldFor(ctx: Ctx, portCode: string): Promise<World> {
   const [terms, port]=await Promise.all([ctx.repo.terms.list(), ctx.repo.ports.get(portCode)]);
   if(!port) throw notFound(`Port ${portCode}`);
   const calendar=port.holidayCalendarId ? await ctx.repo.holidayCalendars.get(port.holidayCalendarId) : undefined;
@@ -338,7 +350,7 @@ function dischargeDate(events: readonly ContainerEvent[], zone: string, fallback
   return d ? localDate(d.at, zone) : localDate(fallback, zone);
 }
 
-async function compareContainer(ctx: Ctx, world: World, shipment: Shipment, container: Container, events: ContainerEvent[], asOf: string, overrides: { lineTermsId?: string; customerTermsId?: string }={}, withAttribution=true): Promise<ContainerComparison> {
+export async function compareContainer(ctx: Ctx, world: World, shipment: Shipment, container: Container, events: ContainerEvent[], asOf: string, overrides: { lineTermsId?: string; customerTermsId?: string }={}, withAttribution=true): Promise<ContainerComparison> {
   const resolved=termsFor(world, shipment, dischargeDate(events, world.port.timeZone, asOf));
   const pick=(id: string | undefined, fallback: Terms) => {
     if(!id) return fallback;
@@ -353,6 +365,19 @@ async function compareContainer(ctx: Ctx, world: World, shipment: Shipment, cont
   const attribution=withAttribution ? attributeGap(lineTerms, customerTerms, (v) => compareTerms({ ...base, lineTerms, customerTerms: v }).gapMinor, gap.currency) : undefined;
   const [charge, disputes]=await Promise.all([ctx.repo.charges.get(`CHG-${container.id}`), ctx.repo.disputes.list({ charge_id: `CHG-${container.id}` })]);
   return { container, events, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution: toWireAttribution(attribution) } : {}), ...(charge ? { charge } : {}) };
+}
+
+// ---------- billing snapshots (shared with billing.ts) ----------
+
+export async function snapshotsOf(ctx: Ctx, shipmentId: string): Promise<BillingSnapshot[]> {
+  return (await ctx.repo.snapshots.list({ shipment_id: shipmentId })).sort((a, b) => a.version - b.version);
+}
+
+/** Latest snapshot and whether `views` (today's customer ledger) still matches it. */
+export function billingStatus(latest: BillingSnapshot | undefined, shipment: Shipment, views: readonly CustomerContainerView[]): BillingStatus | undefined {
+  if(!latest) return undefined;
+  const probe=nextSnapshot(latest, snapshotContent(shipment, views), { id: 'probe', createdAt: latest.createdAt, reason: 'probe', asOf: latest.asOf });
+  return { version: latest.version, hash: latest.hash, createdAt: latest.createdAt, reason: latest.reason, totalMinor: latest.content.totalMinor, currency: latest.content.currency, matchesLatest: !probe.created };
 }
 
 // ---------- ledger and compare ----------
@@ -388,7 +413,8 @@ export async function getContainerLedger(ctx: Ctx, input: { containerId?: string
     comparisons.push(await compareContainer(ctx, world, shipment, c, events, asOf));
   }
   const state=issue?.state ?? (await ctx.repo.getMeta<WorkflowState>(`state:${shipment.id}`)) ?? (await deriveWorkflowState(ctx, shipment.id));
-  return { asOf, state, shipment, customer, line, port: world.port, containers: comparisons, ...(issue ? { issue } : {}) };
+  const billing=billingStatus((await snapshotsOf(ctx, shipment.id)).at(-1), shipment, comparisons.map((c) => customerView(c.gap)));
+  return { asOf, state, shipment, customer, line, port: world.port, containers: comparisons, ...(issue ? { issue } : {}), ...(billing ? { billing } : {}) };
 }
 
 export async function compare(ctx: Ctx, input: { containerId: string; lineTermsId?: string; customerTermsId?: string; withAttribution?: boolean }): Promise<ContainerComparison> {
@@ -475,8 +501,8 @@ export async function getExposure(ctx: Ctx, input: { asOf?: string; window?: { f
   return { exposure: exposure({ charges, payments, disputes, customers, asOf, costOfCapitalAnnualBp, window }), customers, links, window };
 }
 
-export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number }): Promise<EarlyWarningsResponse> {
-  const asOf=await asOfNow(ctx);
+export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; asOf?: string }): Promise<EarlyWarningsResponse> {
+  const asOf=await asOfNow(ctx, input.asOf);
   const ids=await ctx.repo.openContainerIds();
   const containers=await ctx.repo.containers.getMany(ids);
   const shipments=new Map((await ctx.repo.shipments.getMany([...new Set(containers.map((c) => c.shipmentId))])).map((s) => [s.id, s]));
@@ -517,14 +543,27 @@ export async function upsertTerms(ctx: Ctx, input: { terms?: unknown }): Promise
 
 // ---------- disputes and payments ----------
 
-const TRANSITIONS: Record<Dispute['status'], Dispute['status'][]>={
-  OPEN: ['UNDER_REVIEW', 'ACCEPTED', 'REJECTED'],
-  UNDER_REVIEW: ['ACCEPTED', 'REJECTED'],
-  ACCEPTED: [],
-  REJECTED: [],
-};
+/** Moves a shipment's Jira state when disputes open or all close (best effort; never blocks the dispute). */
+async function syncDisputeState(ctx: Ctx, chargeId: string): Promise<void> {
+  const charge=await ctx.repo.charges.get(chargeId);
+  if(!charge) return;
+  const link=await ctx.repo.issueLinks.get(charge.shipmentId);
+  const shipment=await ctx.repo.shipments.get(charge.shipmentId);
+  if(!shipment) return;
+  const charges=await ctx.repo.charges.list({ customer_id: charge.customerId });
+  const ids=new Set(charges.filter((c) => c.shipmentId===shipment.id).map((c) => c.id));
+  const open=(await ctx.repo.disputes.list()).some((d) => ids.has(d.chargeId) && (d.status==='OPEN' || d.status==='UNDER_REVIEW'));
+  const current=link?.state ?? (await ctx.repo.getMeta<WorkflowState>(`state:${shipment.id}`));
+  const next: WorkflowState | undefined=open && current!=='DISPUTED' ? 'DISPUTED' : !open && current==='DISPUTED' ? 'BILLED' : undefined;
+  if(!next) return;
+  try {
+    await setWorkflowState(ctx, { shipmentId: shipment.id, state: next });
+  } catch {
+    // Jira unavailable: the dispute itself is saved; the label catches up on the next change.
+  }
+}
 
-export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: string[]; reason: string }): Promise<DisputeResponse> {
+export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: string[]; reason: string; origin?: 'OPS' | 'PORTAL'; requestKey?: string }): Promise<DisputeResponse> {
   const charge=await ctx.repo.charges.get(input.chargeId);
   if(!charge) throw notFound(`Charge ${input.chargeId}`);
   const cmp=await compare(ctx, { containerId: charge.containerId, withAttribution: false });
@@ -550,26 +589,64 @@ export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: st
     amountMinor,
     raisedAt: now,
     history: [{ status: 'OPEN', at: now }],
+    origin: input.origin ?? 'OPS',
+    ...(input.requestKey ? { requestKey: input.requestKey } : {}),
+    ...(ctx.call?.accountId ? { raisedByAccountId: ctx.call.accountId } : {}),
   };
   await ctx.repo.disputes.upsert([dispute]);
+  await syncDisputeState(ctx, charge.id);
   return { dispute };
 }
 
+/** Attaches the customer request that carries a dispute (set after the request is created). */
+export async function attachRequest(ctx: Ctx, disputeId: string, requestKey: string): Promise<Dispute> {
+  const d=await ctx.repo.disputes.get(disputeId);
+  if(!d) throw notFound(`Dispute ${disputeId}`);
+  const next={ ...d, requestKey };
+  await ctx.repo.disputes.upsert([next]);
+  return next;
+}
+
+/**
+ * Open -> Under review -> Accepted (credit) / Rejected. A decision builds the customer reply (rejections
+ * quote the customer-side receipt of every disputed day) and, when the dispute came from the portal,
+ * posts it as a public comment on the customer's request.
+ */
 export async function resolveDispute(ctx: Ctx, input: { disputeId: string; status: 'UNDER_REVIEW' | 'ACCEPTED' | 'REJECTED'; note?: string }): Promise<DisputeResponse> {
   const d=await ctx.repo.disputes.get(input.disputeId);
   if(!d) throw notFound(`Dispute ${input.disputeId}`);
-  if(!TRANSITIONS[d.status].includes(input.status)) throw new ServiceError('CONFLICT', `A dispute that is ${d.status.replace('_', ' ').toLowerCase()} cannot move to ${input.status.replace('_', ' ').toLowerCase()}.`);
-  const now=ctx.now();
-  const final=input.status==='ACCEPTED' || input.status==='REJECTED';
-  const next: Dispute={
-    ...d,
-    status: input.status,
-    history: [...(d.history ?? [{ status: d.status, at: d.raisedAt ?? now }]), { status: input.status, at: now, ...(input.note ? { note: input.note } : {}) }],
-    ...(final ? { resolvedAt: now } : {}),
-    ...(input.note ? { resolutionNote: input.note } : {}),
-  };
+  let next: Dispute;
+  try {
+    next=transitionDispute(d, input.status, ctx.now(), input.note);
+  } catch(e) {
+    if(e instanceof DisputeTransitionError) throw new ServiceError('CONFLICT', e.message);
+    throw e;
+  }
+  const charge=await ctx.repo.charges.get(d.chargeId);
+  const currency=charge?.currency ?? 'INR';
+  let customerText: string;
+  if(input.status==='REJECTED') {
+    const days=charge ? customerView((await compare(ctx, { containerId: charge.containerId, withAttribution: false })).gap).days : [];
+    customerText=rejectionReply(d, days, currency, input.note);
+  } else if(input.status==='ACCEPTED') customerText=acceptanceReply(d, currency, input.note);
+  else customerText=`We are reviewing your dispute of ${d.dayDates.length} day${d.dayDates.length===1 ? '' : 's'}. We will reply here with the outcome.${input.note?.trim() ? `\n\n${input.note.trim()}` : ''}`;
+  if(input.status!=='UNDER_REVIEW') next={ ...next, reply: customerText };
   await ctx.repo.disputes.upsert([next]);
-  return { dispute: next };
+  await syncDisputeState(ctx, d.chargeId);
+
+  let notified: boolean | undefined;
+  let notifyError: string | undefined;
+  const jsm=ctx.jiraApp ?? ctx.jira;
+  if(d.requestKey && jsm) {
+    try {
+      await jsm.addRequestComment(d.requestKey, customerText, true);
+      notified=true;
+    } catch(e) {
+      notified=false;
+      notifyError=e instanceof Error ? e.message : String(e);
+    }
+  }
+  return { dispute: next, ...(notified!==undefined ? { notified } : {}), ...(notifyError ? { notifyError } : {}) };
 }
 
 export async function recordPayment(ctx: Ctx, input: { chargeRef: string; party: 'LINE' | 'CUSTOMER'; amountMinor: number; paidAt: string }): Promise<PaymentResponse> {

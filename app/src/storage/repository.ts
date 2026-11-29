@@ -1,6 +1,6 @@
 // Storage port. Two implementations: MemoryRepository (tests, harness) and SqlRepository (Forge SQL).
 // Every entity lives in its own table keyed by (ns, id); `ns` isolates the live data from self-tests.
-import type { Container, ContainerCharge, ContainerEvent, Customer, Dispute, HolidayCalendar, Line, Payment, Port, Shipment, Terms } from '@tidemark/core';
+import type { BillingSnapshot, Container, ContainerCharge, ContainerEvent, Customer, Dispute, HolidayCalendar, Line, Payment, Port, Shipment, Terms } from '@tidemark/core';
 import type { IssueLink } from '@tidemark/contracts';
 
 export interface EntityDef<T, C extends string> {
@@ -39,6 +39,7 @@ export const ENTITIES={
   payments: def<Payment, 'charge_ref'>({ table: 'tm_payments', idOf: (p) => p.id, columns: { charge_ref: (p) => p.chargeRef } }),
   disputes: def<Dispute, 'charge_id' | 'status'>({ table: 'tm_disputes', idOf: (d) => d.id, columns: { charge_id: (d) => d.chargeId, status: (d) => d.status } }),
   issueLinks: def<IssueLink, 'issue_key'>({ table: 'tm_issue_links', idOf: (l) => l.shipmentId, columns: { issue_key: (l) => l.issueKey } }),
+  snapshots: def<BillingSnapshot, 'shipment_id'>({ table: 'tm_snapshots', idOf: (x) => x.id, columns: { shipment_id: (x) => x.shipmentId } }),
 };
 
 type Defs=typeof ENTITIES;

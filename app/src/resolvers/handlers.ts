@@ -17,12 +17,23 @@ import {
   LinkDemoIssuesInput,
   EmptyInput,
   UpsertTermsInput,
+  FreezeSnapshotInput,
+  ShipmentIdInput,
+  RecordEventInput,
+  RunEarlyWarningsInput,
+  PortalSetupInput,
+  PortalLedgerInput,
+  PortalRaiseDisputeInput,
+  PORTAL_ACCOUNT_TYPES,
   type CallContext,
   type Result,
   type SelfTestResponse,
 } from '@tidemark/contracts';
 import { fieldErrorsOf, ServiceError, toAppError } from '../service/errors';
 import * as svc from '../service/services';
+import * as billing from '../service/billing';
+import * as portal from '../service/portal';
+import { runEarlyWarnings } from '../service/warnings';
 import type { Ctx } from '../service/services';
 import type { Repository } from '../storage/repository';
 import { runContract } from '../storage/contract';
@@ -54,11 +65,16 @@ type Handler=(payload: unknown, call?: CallContext) => Promise<Result<unknown>>;
 export function makeHandlers(deps: HandlerDeps) {
   const log=deps.log ?? silent;
 
-  function wrap<S extends z.ZodTypeAny, R>(name: string, schema: S, fn: (input: z.output<S>, ctx: Ctx) => Promise<R>): (payload: unknown, call?: CallContext) => Promise<Result<R>> {
+  /**
+   * `audience` 'ops' handlers refuse portal accounts (customers, unlicensed, anonymous): they return line
+   * costs and margins. 'portal' handlers scope everything to the caller's own customer.
+   */
+  function wrap<S extends z.ZodTypeAny, R>(name: string, schema: S, fn: (input: z.output<S>, ctx: Ctx) => Promise<R>, audience: 'ops' | 'portal'='ops'): (payload: unknown, call?: CallContext) => Promise<Result<R>> {
     return async (payload, call) => {
       const correlationId=deps.newId().slice(0, 8);
       const t0=Date.now();
       try {
+        if(audience==='ops' && call?.accountType && (PORTAL_ACCOUNT_TYPES as readonly string[]).includes(call.accountType)) throw new ServiceError('FORBIDDEN', 'This is not available on the customer portal.');
         const parsed=schema.safeParse(payload ?? {});
         if(!parsed.success) throw new ServiceError('VALIDATION', 'Some of the details sent were not valid.', fieldErrorsOf(parsed.error));
         const data=await fn(parsed.data, call ? { ...deps, call } : deps);
@@ -85,7 +101,23 @@ export function makeHandlers(deps: HandlerDeps) {
     setupStatus: wrap('setupStatus', EmptyInput, (_p, c) => svc.setupStatus(c)),
     listJiraProjects: wrap('listJiraProjects', EmptyInput, (_p, c) => svc.listJiraProjects(c)),
     linkDemoIssues: wrap('linkDemoIssues', LinkDemoIssuesInput, (p, c) => svc.linkDemoIssues(c, p)),
-    setWorkflowState: wrap('setWorkflowState', SetWorkflowStateInput, (p, c) => svc.setWorkflowState(c, p)),
+    setWorkflowState: wrap('setWorkflowState', SetWorkflowStateInput, async (p, c) => {
+      const result=await svc.setWorkflowState(c, p);
+      // Ops -> Billing: marking ready to bill freezes what will be invoiced.
+      const frozen=p.state==='READY_TO_BILL' ? await billing.freezeSnapshot(c, { shipmentId: p.shipmentId, reason: 'Marked ready to bill' }) : undefined;
+      return { ...result, ...(frozen ? { billing: frozen } : {}) };
+    }),
+    freezeSnapshot: wrap('freezeSnapshot', FreezeSnapshotInput, (p, c) => billing.freezeSnapshot(c, p)),
+    listSnapshots: wrap('listSnapshots', ShipmentIdInput, (p, c) => billing.listSnapshots(c, p)),
+    recordEvent: wrap('recordEvent', RecordEventInput, (p, c) => billing.recordEvent(c, p)),
+    runEarlyWarnings: wrap('runEarlyWarnings', RunEarlyWarningsInput, (p, c) => runEarlyWarnings(c, p)),
+    portalSetupStatus: wrap('portalSetupStatus', EmptyInput, (_p, c) => portal.portalSetupStatus(c)),
+    portalSetup: wrap('portalSetup', PortalSetupInput, (p, c) => portal.portalSetup(c, p)),
+    // ----- customer portal (JSM): the only handlers the portal resolver exposes -----
+    portalContext: wrap('portalContext', EmptyInput, (_p, c) => portal.portalContext(c), 'portal'),
+    portalShipments: wrap('portalShipments', EmptyInput, (_p, c) => portal.portalShipments(c), 'portal'),
+    portalLedger: wrap('portalLedger', PortalLedgerInput, (p, c) => portal.portalLedger(c, p), 'portal'),
+    portalRaiseDispute: wrap('portalRaiseDispute', PortalRaiseDisputeInput, (p, c) => portal.portalRaiseDispute(c, p), 'portal'),
     getContainerLedger: wrap('getContainerLedger', LedgerInput, (p, c) => svc.getContainerLedger(c, p)),
     compare: wrap('compare', CompareInput, (p, c) => svc.compare(c, p)),
     getHeatmapInputs: wrap('getHeatmapInputs', HeatmapInputsInput, (p, c) => svc.getHeatmapInputs(c, p)),
@@ -146,4 +178,7 @@ export function makeHandlers(deps: HandlerDeps) {
 }
 
 export type Handlers=ReturnType<typeof makeHandlers>;
+
+/** Handlers the JSM portal modules may call (bound to a separate Forge function). */
+export const PORTAL_HANDLER_NAMES=['portalContext', 'portalShipments', 'portalLedger', 'portalRaiseDispute'] as const satisfies readonly (keyof Handlers)[];
 export type ResolverName=keyof Handlers;

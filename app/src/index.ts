@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { makeHandlers, type Logger } from './resolvers/handlers';
+import { makeHandlers, PORTAL_HANDLER_NAMES, type Logger } from './resolvers/handlers';
 import { createSqlRepository, schemaStatements } from './storage/sql';
 import { ensureSchema, forgeSqlClient, listMigrations } from './storage/forgeSql';
 import { forgeJira } from './jira/forgeJira';
@@ -20,6 +20,7 @@ const handlers=makeHandlers({
   now: () => new Date().toISOString(),
   newId: () => randomUUID(),
   jira: forgeJira('user'),
+  jiraApp: forgeJira('app'),
   log,
   selfTestRepo: () => createSqlRepository(forgeSqlClient, SELFTEST_NS),
   platformChecks: async () => {
@@ -30,21 +31,55 @@ const handlers=makeHandlers({
   },
 });
 
-const resolver=new Resolver();
-for(const [name, fn] of Object.entries(handlers)) {
-  resolver.define(name, async ({ payload, context }) => {
-    await ensureSchema();
-    const ext=(context as { extension?: { issue?: { key?: string }; project?: { key?: string } } }).extension;
-    const call: CallContext={
-      ...((context as { accountId?: string }).accountId ? { accountId: (context as { accountId: string }).accountId } : {}),
-      ...(ext?.issue?.key ? { issueKey: ext.issue.key } : {}),
-      ...(ext?.project?.key ? { projectKey: ext.project.key } : {}),
-    };
-    return (fn as (p: unknown, c: CallContext) => Promise<unknown>)(payload as unknown, call);
-  });
+interface ForgeCallContext {
+  accountId?: string;
+  accountType?: string;
+  moduleKey?: string;
+  extension?: { issue?: { key?: string }; project?: { key?: string }; request?: { key?: string } };
 }
 
+/** Builds the call context from the Forge runtime (never from the client payload). */
+function callContext(context: unknown): CallContext {
+  const c=context as ForgeCallContext;
+  const ext=c.extension;
+  return {
+    ...(c.accountId ? { accountId: c.accountId } : {}),
+    ...(c.accountType ? { accountType: c.accountType } : {}),
+    ...(c.moduleKey ? { moduleKey: c.moduleKey } : {}),
+    ...(ext?.issue?.key ? { issueKey: ext.issue.key } : {}),
+    ...(ext?.project?.key ? { projectKey: ext.project.key } : {}),
+    ...(ext?.request?.key ? { requestKey: ext.request.key } : {}),
+  };
+}
+
+function defineAll(resolver: Resolver, names: readonly string[]): void {
+  for(const name of names) {
+    const fn=(handlers as Record<string, (p: unknown, c: CallContext) => Promise<unknown>>)[name];
+    if(!fn) throw new Error(`No handler ${name}`);
+    resolver.define(name, async ({ payload, context }) => {
+      await ensureSchema();
+      return fn(payload as unknown, callContext(context));
+    });
+  }
+}
+
+// Jira surfaces (issue panel, project page): all handlers. Ops handlers refuse portal account types too.
+const resolver=new Resolver();
+defineAll(resolver, Object.keys(handlers));
 export const handler=resolver.getDefinitions();
+
+// JSM portal modules: only the customer-scoped handlers exist on this function.
+const portalResolver=new Resolver();
+defineAll(portalResolver, PORTAL_HANDLER_NAMES);
+export const portalHandler=portalResolver.getDefinitions();
+
+/** Scheduled trigger (daily): early-warning comments, as the app, idempotent per warning. */
+export async function earlyWarningsTrigger(): Promise<void> {
+  await ensureSchema();
+  const res=await handlers.runEarlyWarnings({ horizonDays: 3 });
+  if(res.ok) log.info('[tidemark] early warnings', { asOf: res.data.asOf, warnings: res.data.warnings, posted: res.data.posted.length, alreadyPosted: res.data.alreadyPosted, errors: res.data.errors });
+  else log.error('[tidemark] early warnings failed', { error: res.error });
+}
 
 /** Lifecycle trigger (install / upgrade): create or migrate the schema. */
 export async function migrate(): Promise<void> {

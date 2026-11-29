@@ -211,6 +211,13 @@ export const DisputeSchema=z.object({
   resolutionNote: z.string().optional(),
   /** Status history, oldest first. */
   history: z.array(z.object({ status: z.enum(['OPEN', 'UNDER_REVIEW', 'ACCEPTED', 'REJECTED']), at: ISOInstantSchema, note: z.string().optional() })).optional(),
+  /** Where the dispute was raised: by ops in Jira, or by the customer in the service portal. */
+  origin: z.enum(['OPS', 'PORTAL']).optional(),
+  /** The JSM customer request that carries the conversation with the customer, if any. */
+  requestKey: z.string().optional(),
+  raisedByAccountId: z.string().optional(),
+  /** The reply sent to the customer when the dispute was decided. */
+  reply: z.string().optional(),
 });
 export type Dispute=z.infer<typeof DisputeSchema>;
 
