@@ -135,6 +135,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tm-table { width: 100%; border-collapse: collapse; }
 .tm-table th { text-align: left; font-size: 12px; line-height: 16px; color: var(--ds-text-subtle, #505258); font-weight: 653; padding: 6px 8px; border-bottom: 2px solid var(--ds-border, #0b120e24); }
 .tm-table td { padding: 8px; border-bottom: 1px solid var(--ds-border, #0b120e24); vertical-align: top; }
+.tm-table td.tm-r, .tm-table th.tm-r { white-space: nowrap; }
 .tm-table td.tm-r, .tm-table th.tm-r { text-align: right; }
 
 /* money */

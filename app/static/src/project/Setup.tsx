@@ -3,6 +3,7 @@ import type { BootstrapDemoResponse, JiraLinkResult, JiraProjectOption, SetupSta
 import { call } from '../shared/api';
 import { openIssue } from '../shared/nav';
 import { Button, ErrorBlock, LoadingBlock, Lozenge, Message, Modal, Select, useResolver } from '../shared/ui';
+import { PortalSetupCard, WarningsCard } from './Operations';
 
 export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure') => void; onLoaded: () => void }) {
   const status=useResolver<SetupStatus>('setupStatus', {});
@@ -172,6 +173,9 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
           </div>
         </section>
       )}
+
+      {s.demoLoaded && <PortalSetupCard />}
+      {s.demoLoaded && <WarningsCard />}
 
       {confirmReset && (
         <Modal

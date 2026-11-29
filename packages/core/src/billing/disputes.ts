@@ -65,7 +65,7 @@ export function rejectionReply(d: Dispute, customerDays: readonly CustomerDay[],
       lines.push(`- ${dayLabel(date)}: no charge on this day any more.`);
       continue;
     }
-    for(const r of rs) lines.push(`- ${dayLabel(date)} (${r.scope.toLowerCase()}): ${formatMoney(r.amountMinor, currency)}. ${r.explanation}${r.clauseRef ? ` [${r.clauseRef}]` : ''}`);
+    for(const r of rs) lines.push(`- ${dayLabel(date)} (${r.scope.toLowerCase()}): ${formatMoney(r.amountMinor, currency)}. ${r.explanation}${r.clauseRef && !r.explanation.includes(r.clauseRef) ? ` [${r.clauseRef}]` : ''}`);
   }
   if(note?.trim()) lines.push('', note.trim());
   return lines.join('\n');

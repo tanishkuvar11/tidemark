@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --mode ledger && vite build --mode project"
+    "build": "vite build --mode ledger && vite build --mode project && vite build --mode portal"
   },
   "dependencies": {
     "@atlaskit/tokens": "*",

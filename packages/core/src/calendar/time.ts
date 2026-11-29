@@ -24,6 +24,23 @@ export function inZone(iso: string, zone: string): DateTime {
   return parseInstant(iso).setZone(zone);
 }
 
+/**
+ * The instant (ISO with the zone's offset) of a wall-clock date and time in a zone, e.g. what a
+ * terminal's gate log says. A time that does not exist (spring-forward gap) moves forward, as Luxon does.
+ */
+export function instantFromLocal(date: string, time: string, zone: string): string {
+  if(!isValidZone(zone)) throw new RangeError(`Unknown IANA time zone: ${zone}`);
+  const d=DateTime.fromISO(`${date}T${time}`, { zone });
+  if(!d.isValid) throw new RangeError(`Invalid local date/time: ${date} ${time}`);
+  return d.toISO({ suppressMilliseconds: true }) as string;
+}
+
+/** The wall-clock date and time (HH:mm) of an instant in a zone, for editing. */
+export function localDateTime(iso: string, zone: string): { date: string; time: string } {
+  const d=inZone(iso, zone);
+  return { date: d.toISODate() as string, time: d.toFormat('HH:mm') };
+}
+
 /** The calendar date (YYYY-MM-DD) of an instant in the given zone. */
 export function localDate(iso: string, zone: string): string {
   return inZone(iso, zone).toISODate() as string;

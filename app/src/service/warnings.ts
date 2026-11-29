@@ -65,7 +65,7 @@ export async function runEarlyWarnings(ctx: Ctx, input: { asOf?: string; horizon
         if(jira && issueKey) await jira.setProperty(issueKey, WARNING_PROPERTY, value);
         await ctx.repo.setMeta(`warnings:${d.shipmentId}`, value);
         const req=openRequests.get(d.shipmentId);
-        if(jira && req) {
+        if(jira && req && d.customerText) {
           await jira.addRequestComment(req, d.customerText, true);
           customerNotified=true;
         }

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { Attribution, Dispute, Receipt } from '@tidemark/core';
+import type { Attribution, Receipt } from '@tidemark/core';
 import { WORKFLOW_LABEL, type ContainerComparison, type LedgerResponse, type WorkflowState } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { DayStrips, rowsFromGap, StripLegend, Waterfall, type StripRow } from '../shared/charts';
 import { Button, dateLabel, Drawer, EmptyState, ErrorBlock, instantLabel, LoadingBlock, Lozenge, Message, Modal, Money, money, useResolver, type Tone } from '../shared/ui';
+import { BillingCard, CorrectEventModal, DisputeDecision, DisputeStatus } from './Billing';
 
 const STATE_TONE: Record<WorkflowState, Tone>={ RUNNING: 'info', READY_TO_BILL: 'discovery', BILLED: 'default', DISPUTED: 'warning', SETTLED: 'success' };
-const DISPUTE_TONE: Record<Dispute['status'], Tone>={ OPEN: 'warning', UNDER_REVIEW: 'info', ACCEPTED: 'success', REJECTED: 'default' };
 
 /** Sums per-container attributions into one (each sums exactly to its gap, so the sum does too). */
 function combine(list: ContainerComparison[]): Attribution | null {
@@ -56,6 +56,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
   const [selecting, setSelecting]=useState(false);
   const [selected, setSelected]=useState<Set<string>>(new Set());
   const [disputeOpen, setDisputeOpen]=useState(false);
+  const [eventOpen, setEventOpen]=useState(false);
   const [busy, setBusy]=useState<string | null>(null);
   const [notice, setNotice]=useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
@@ -90,8 +91,8 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
   const markReady=async () => {
     setBusy('ready');
     try {
-      await call('setWorkflowState', { shipmentId: data.shipment.id, state: 'READY_TO_BILL' });
-      setNotice({ tone: 'success', text: 'Marked ready to bill. Billing will see this ledger.' });
+      const r=await call<{ billing?: { snapshot: { version: number } } }>('setWorkflowState', { shipmentId: data.shipment.id, state: 'READY_TO_BILL' });
+      setNotice({ tone: 'success', text: `Marked ready to bill.${r.billing ? ` Billing snapshot v${r.billing.snapshot.version} frozen: this is what the customer will be invoiced.` : ''}` });
       reload();
     } catch(e) {
       setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
@@ -144,6 +145,14 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
         </button>
       </section>
 
+      <BillingCard
+        data={data}
+        onChanged={(msg) => {
+          setNotice({ tone: 'success', text: msg });
+          reload();
+        }}
+      />
+
       <section className="tm-card tm-stack">
         <div className="tm-tabs tm-tabs--inline" role="tablist" aria-label="Containers">
           {data.containers.map((c) => (
@@ -187,6 +196,9 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
           <Button appearance="primary" onClick={markReady} disabled={busy!==null || running || data.state!=='RUNNING'} title={running ? 'Some clocks are still running' : data.state!=='RUNNING' ? `Already ${WORKFLOW_LABEL[data.state]}` : undefined} testId="mark-ready">
             Mark ready to bill
           </Button>
+          <Button onClick={() => setEventOpen(true)} disabled={busy!==null} testId="event-open">
+            Correct an event…
+          </Button>
           {!selecting ? (
             <Button onClick={() => setSelecting(true)} disabled={!cmp.charge} title={cmp.charge ? undefined : 'Disputes open once the container is billed'} testId="dispute-start">
               Raise dispute on days…
@@ -220,18 +232,39 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
                 <th>Reason</th>
                 <th className="tm-r">Amount</th>
                 <th>Status</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {cmp.disputes.map((d) => (
-                <tr key={d.id}>
+                <tr key={d.id} data-testid={`dispute-${d.id}`}>
                   <td>{d.dayDates.map(dateLabel).join(', ')}</td>
-                  <td>{d.reason}</td>
+                  <td>
+                    {d.reason}
+                    <div className="tm-subtlest">
+                      {d.origin==='PORTAL' ? `From the customer portal${d.requestKey ? ` · ${d.requestKey}` : ''}` : 'Raised by ops'}
+                      {d.reply ? (
+                        <>
+                          {' '}
+                          · <span title={d.reply}>reply sent</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </td>
                   <td className="tm-r">
                     <Money minor={d.amountMinor ?? 0} currency={currency} />
                   </td>
                   <td>
-                    <Lozenge tone={DISPUTE_TONE[d.status]}>{d.status.replace('_', ' ')}</Lozenge>
+                    <DisputeStatus status={d.status} />
+                  </td>
+                  <td>
+                    <DisputeDecision
+                      dispute={d}
+                      onDone={(msg) => {
+                        setNotice({ tone: 'success', text: msg });
+                        reload();
+                      }}
+                    />
                   </td>
                 </tr>
               ))}
@@ -241,6 +274,18 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
       </section>
 
       {active && <ReceiptDrawer cmp={cmp} date={active.date} onClose={() => setActive(null)} />}
+      {eventOpen && (
+        <CorrectEventModal
+          cmp={cmp}
+          timeZone={data.port?.timeZone ?? 'Asia/Kolkata'}
+          onClose={() => setEventOpen(false)}
+          onDone={(msg) => {
+            setEventOpen(false);
+            setNotice({ tone: 'success', text: msg });
+            reload();
+          }}
+        />
+      )}
       {why && attribution && (
         <Modal title={`Why you absorb ${money(totals.gap, currency)}`} onClose={() => setWhy(false)} testId="why">
           <p className="tm-muted" style={{ margin: 0 }}>

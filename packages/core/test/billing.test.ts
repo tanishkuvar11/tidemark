@@ -194,6 +194,8 @@ describe('dispute state machine', () => {
     const d={ ...base, dayDates: [...charged.map((c) => c.date), '2026-01-01'], amountMinor: charged.reduce((s, c) => s + c.amountMinor, 0) };
     const text=rejectionReply(d, v.days, 'INR', 'See clause 4.');
     for(const c of charged) expect(text).toContain(c.explanation);
+    // The explanation already cites the clause; it is not repeated.
+    for(const c of charged.filter((x) => x.clauseRef && x.explanation.includes(x.clauseRef))) expect(text).not.toContain(`[${c.clauseRef}]`);
     expect(text).toContain('no charge on this day any more');
     expect(text.endsWith('See clause 4.')).toBe(true);
     expect(acceptanceReply(base, 'INR')).toBe('Your dispute is accepted. We will credit ₹10,000 for Fri 6 Nov, Sat 7 Nov.');
@@ -254,8 +256,16 @@ describe('warning digests', () => {
 
   it('the customer text gives the return-by date and only what the customer pays', () => {
     const [d]=warningDigests([w('A'), w('M', { scope: 'DEMURRAGE', state: 'CHARGING', hoursLeft: 0 })]);
-    expect(d!.customerText).toBe('Reminder for BL MRDN-NSA-1:\n- M is accruing demurrage of ₹5,000/day.\n- Return A by Wed 16 Dec to avoid detention of ₹5,000/day.');
+    expect(d!.customerText).toBe('Reminder for BL MRDN-NSA-1:\n- M is accruing demurrage of ₹5,000/day. Pick it up to stop the charges.\n- Return A by Wed 16 Dec to avoid detention of ₹5,000/day.');
     expect(d!.customerText).not.toContain('6,500');
     expect(d!.internalText).toContain('1 container enters detention within 72h; 1 container is already charging');
+  });
+
+  it('tells the customer nothing about days they do not pay (still inside their own free time)', () => {
+    const [d]=warningDigests([w('A', { customerRecoveryPerDayMinor: 0, gapPerDayMinor: 650_000 }), w('B')]);
+    expect(d!.customerText).toBe('Reminder for BL MRDN-NSA-1:\n- Return B by Wed 16 Dec to avoid detention of ₹5,000/day.');
+    expect(d!.internalText).toContain('- A · detention');
+    const [only]=warningDigests([w('A', { customerRecoveryPerDayMinor: 0 })]);
+    expect(only!.customerText).toBe('');
   });
 });

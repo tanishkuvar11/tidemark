@@ -1,38 +1,74 @@
 // Mock of the subset of @forge/bridge Tidemark uses. Resolver calls go straight to the real handler
-// code (app/src/resolvers/handlers.ts) on an in-memory repository with a fake Jira, so the harness
+// code (app/src/resolvers/handlers.ts) on an in-memory repository with a fake Jira + JSM, so the harness
 // exercises production logic end to end without Atlassian.
 //
-// URL parameters: surface=ledger|project, theme=light|dark, state=loading|error, data=empty|unlinked,
-// issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup
-import { makeHandlers } from '../../app/src/resolvers/handlers';
+// URL parameters:
+//   surface=ledger|project|portal, theme=light|dark, state=loading|error, data=empty|unlinked,
+//   issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup,
+//   portal=off (leave the customer portal unconnected), as=<accountId> (portal user; default a Brightmart
+//   customer), request=<key> (portal request page context),
+//   scenario=billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
+//   review) | rejected (a portal dispute, rejected with the receipts).
+import { makeHandlers, PORTAL_HANDLER_NAMES } from '../../app/src/resolvers/handlers';
 import { createMemoryRepository } from '../../app/src/storage/memory';
 import { createFakeJira } from '../../app/src/jira/port';
 import { setGlobalTheme } from '@atlaskit/tokens/set-global-theme';
 
 const params=new URLSearchParams(location.search);
+const CUSTOMER='harness-customer';
+const ADMIN='harness-admin';
 let seq=0;
 const repo=createMemoryRepository('harness');
-const handlers=makeHandlers({
+const jira=createFakeJira({ serviceDesks: [{ id: '1', projectKey: 'TDMS', projectName: 'Tidemark Customer Service' }] });
+type HandlerMap=Record<string, (p: unknown, c?: unknown) => Promise<{ ok: boolean; data?: unknown; error?: unknown }>>;
+const deps={
   repo,
-  jira: createFakeJira(),
+  jiraApp: jira,
   now: () => '2026-12-15T10:00:00.000Z',
   newId: () => `harness-${String(++seq).padStart(6, '0')}`,
   selfTestRepo: () => createMemoryRepository('harness-selftest'),
-}) as unknown as Record<string, (p: unknown, c?: unknown) => Promise<unknown>>;
+};
+const handlers=makeHandlers({ ...deps, jira }) as unknown as HandlerMap;
+// Portal calls run "as the customer" (asUser), exactly like the separate portal Forge function.
+const asCustomer=makeHandlers({ ...deps, jira: jira.asAccount(params.get('as') ?? CUSTOMER) }) as unknown as HandlerMap;
+
+async function data<T>(p: Promise<{ ok: boolean; data?: unknown; error?: unknown }>): Promise<T> {
+  const r=await p;
+  if(!r.ok) throw new Error(`harness setup: ${JSON.stringify(r.error)}`);
+  return r.data as T;
+}
 
 const ready: Promise<string | undefined>=(async () => {
   if(params.get('data')==='empty') return undefined;
-  const ctx={ accountId: 'harness-user' };
+  const ctx={ accountId: ADMIN, accountType: 'licensed' };
   // data=unlinked: demo data in storage but no Jira links (e.g. an earlier load that timed out).
   if(params.get('data')==='unlinked') {
     await handlers.bootstrapDemo?.({ linkJira: false }, ctx);
     return undefined;
   }
-  const boot=(await handlers.bootstrapDemo?.({}, ctx)) as { ok: boolean; data?: { jira?: { projectKey?: string; remaining?: number } } };
-  let remaining=boot.data?.jira?.remaining ?? 0;
-  for(let i=0; i<10 && remaining>0; i++) {
-    const r=(await handlers.linkDemoIssues?.({ projectKey: boot.data?.jira?.projectKey, batch: 20 }, ctx)) as { data?: { remaining?: number } };
-    remaining=r.data?.remaining ?? 0;
+  const boot=await data<{ heroShipmentId: string; heroContainerId: string; jira?: { projectKey?: string; remaining?: number } }>(handlers.bootstrapDemo!({}, ctx));
+  let remaining=boot.jira?.remaining ?? 0;
+  for(let i=0; i<10 && remaining>0; i++) remaining=(await data<{ remaining?: number }>(handlers.linkDemoIssues!({ projectKey: boot.jira?.projectKey, batch: 20 }, ctx))).remaining ?? 0;
+  if(params.get('portal')!=='off') {
+    const setup=await data<{ organizations: { customerId: string; organizationId: string }[] }>(handlers.portalSetup!({}, ctx));
+    const brt=setup.organizations.find((o) => o.customerId==='CU-BRT');
+    if(brt) await jira.addUsersToOrganization(brt.organizationId, [CUSTOMER]);
+  }
+  const scenario=params.get('scenario');
+  if(scenario==='billed') {
+    await data(handlers.freezeSnapshot!({ shipmentId: boot.heroShipmentId, reason: 'Invoice INV-2026-1188' }, ctx));
+    const evs=await repo.events.list({ container_id: boot.heroContainerId });
+    const gi=evs.find((e) => e.kind==='GATE_IN_EMPTY');
+    if(gi) await data(handlers.recordEvent!({ containerId: boot.heroContainerId, kind: 'GATE_IN_EMPTY', at: new Date(Date.parse(gi.at) + 2 * 86_400_000).toISOString(), note: 'Depot EIR 4471 shows a later return' }, ctx));
+  }
+  if(scenario==='dispute' || scenario==='rejected') {
+    const cctx={ accountId: CUSTOMER, accountType: 'customer' };
+    const view=await data<{ containers: { containerId: string; days: { date: string; amountMinor: number }[] }[]; disputableContainerIds: string[] }>(asCustomer.portalLedger!({ shipmentId: boot.heroShipmentId }, cctx));
+    const c=view.containers.find((x) => x.containerId===boot.heroContainerId)!;
+    const days=c.days.filter((d) => d.amountMinor>0).slice(-2).map((d) => d.date);
+    const r=await data<{ dispute: { id: string } }>(asCustomer.portalRaiseDispute!({ containerId: c.containerId, days, reason: 'The empty depot was closed for stocktaking on these days.' }, cctx));
+    await data(handlers.resolveDispute!({ disputeId: r.dispute.id, status: 'UNDER_REVIEW' }, ctx));
+    if(scenario==='rejected') await data(handlers.resolveDispute!({ disputeId: r.dispute.id, status: 'REJECTED', note: 'The depot was open; its gate log shows other returns on both days.' }, ctx));
   }
   const meta=await repo.getMeta<{ heroShipmentId: string }>('demo');
   return meta ? (await repo.issueLinks.get(meta.heroShipmentId))?.issueKey : undefined;
@@ -42,10 +78,18 @@ export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   if(params.get('state')==='error') throw new Error('Simulated network failure');
   if(params.get('state')==='loading') return new Promise<T>(() => undefined);
   const heroIssue=await ready;
-  const fn=handlers[name];
-  if(!fn) throw new Error(`Unknown resolver: ${name}`);
-  const issueKey=params.get('issue') ?? (params.get('surface')==='ledger' ? heroIssue : undefined);
-  const out=await fn(payload, { accountId: 'harness-user', ...(issueKey ? { issueKey } : {}), projectKey: 'TDM' });
+  let out: unknown;
+  if(params.get('surface')==='portal') {
+    // The portal Forge function defines only the portal handlers.
+    if(!(PORTAL_HANDLER_NAMES as readonly string[]).includes(name)) throw new Error(`Unknown resolver: ${name}`);
+    const request=params.get('request');
+    out=await asCustomer[name]!(payload, { accountId: params.get('as') ?? CUSTOMER, accountType: 'customer', ...(request ? { requestKey: request } : {}) });
+  } else {
+    const fn=handlers[name];
+    if(!fn) throw new Error(`Unknown resolver: ${name}`);
+    const issueKey=params.get('issue') ?? (params.get('surface')==='ledger' ? heroIssue : undefined);
+    out=await fn(payload, { accountId: ADMIN, accountType: 'licensed', ...(issueKey ? { issueKey } : {}), projectKey: 'TDM' });
+  }
   // Forge sends resolver results as JSON; round-trip here so anything JSON can't carry (bigint,
   // Map, Date, undefined in arrays) fails in the harness exactly as it would in Jira.
   return JSON.parse(JSON.stringify(out)) as T;
@@ -61,7 +105,8 @@ export const view={
     },
   },
   async getContext() {
-    return { theme: { colorMode: params.get('theme') ?? 'light' }, extension: {} };
+    const request=params.get('request');
+    return { theme: { colorMode: params.get('theme') ?? 'light' }, extension: request ? { request: { key: request } } : {} };
   },
 };
 

@@ -12,6 +12,8 @@ import {
   localDate,
   parseInstant,
   inZone,
+  instantFromLocal,
+  localDateTime,
   type ContainerEvent,
   type CountingRule,
   type Port,
@@ -46,6 +48,16 @@ describe('time helpers', () => {
     expect(() => parseInstant('2026-12-01T10:00:00')).toThrow(RangeError);
     expect(() => parseInstant('2026-12-41T10:00:00Z')).toThrow(RangeError);
     expect(() => inZone('2026-12-01T10:00:00Z', 'Nowhere/City')).toThrow(RangeError);
+  });
+  it('converts wall-clock times at a port to instants and back (gate logs are local)', () => {
+    expect(instantFromLocal('2026-11-21', '14:30', 'Asia/Kolkata')).toBe('2026-11-21T14:30:00+05:30');
+    expect(localDateTime('2026-11-21T09:00:00Z', 'Asia/Kolkata')).toEqual({ date: '2026-11-21', time: '14:30' });
+    // Rotterdam: winter +01:00, summer +02:00, and the spring-forward gap moves forward.
+    expect(instantFromLocal('2026-01-15', '08:00', 'Europe/Amsterdam')).toBe('2026-01-15T08:00:00+01:00');
+    expect(instantFromLocal('2026-07-15', '08:00', 'Europe/Amsterdam')).toBe('2026-07-15T08:00:00+02:00');
+    expect(instantFromLocal('2026-03-29', '02:30', 'Europe/Amsterdam')).toBe('2026-03-29T03:30:00+02:00');
+    expect(() => instantFromLocal('2026-02-30', '08:00', 'Asia/Kolkata')).toThrow(RangeError);
+    expect(() => instantFromLocal('2026-02-10', '08:00', 'Mars/Base')).toThrow(RangeError);
   });
 });
 

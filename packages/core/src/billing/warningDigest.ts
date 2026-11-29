@@ -17,6 +17,7 @@ export interface WarningDigest {
   warningIds: string[];
   internalText: string;
   customerText: string;
+  /** What the customer is told (empty when none of these days are payable by the customer). */
   /** Sum over containers of what the line charges per day once all are charging. */
   lineCostPerDayMinor: number;
   gapPerDayMinor: number;
@@ -65,14 +66,18 @@ export function warningDigests(warnings: readonly ShipmentWarning[], alreadyPost
       `Tidemark early warning: ${head.join('; ')}. Projected line cost ${formatMoney(lineCost, currency)}/day; ${first.customerName}'s terms recover ${formatMoney(recovery, currency)}/day${gap>0 ? `, so you lose ${formatMoney(gap, currency)}/day` : gap<0 ? `, a margin of ${formatMoney(-gap, currency)}/day` : ''}.`,
       ...ws.map((w) => `- ${w.containerId} · ${SCOPE_WORD[w.scope]} from ${dayLabel(w.chargeableFrom)}${w.state==='EXPIRING' ? ` (in ${w.hoursLeft}h)` : ' (charging now)'}: line ${formatMoney(w.lineCostPerDayMinor, currency)}/day, customer ${formatMoney(w.customerRecoveryPerDayMinor, currency)}/day.`),
     ].join('\n');
-    const customer=[
+    // The customer hears only about days they will pay for themselves. A day the line charges while the
+    // customer is still inside their own free time is the forwarder's exposure, not the customer's, and
+    // telling them when the line starts charging would reveal the forwarder's terms.
+    const payable=ws.filter((w) => w.customerRecoveryPerDayMinor>0);
+    const customer=payable.length===0 ? '' : [
       `Reminder for BL ${first.blNumber}:`,
-      ...ws.map((w) => {
+      ...payable.map((w) => {
         const act=w.scope==='DEMURRAGE' ? 'Pick up' : 'Return';
         const by=w.freeTimeEndsOn ? dayLabel(w.freeTimeEndsOn) : dayLabel(w.chargeableFrom);
         return w.state==='EXPIRING'
           ? `- ${act} ${w.containerId} by ${by} to avoid ${SCOPE_WORD[w.scope]} of ${formatMoney(w.customerRecoveryPerDayMinor, currency)}/day.`
-          : `- ${w.containerId} is accruing ${SCOPE_WORD[w.scope]} of ${formatMoney(w.customerRecoveryPerDayMinor, currency)}/day.`;
+          : `- ${w.containerId} is accruing ${SCOPE_WORD[w.scope]} of ${formatMoney(w.customerRecoveryPerDayMinor, currency)}/day. ${w.scope==='DEMURRAGE' ? 'Pick it up' : 'Return it'} to stop the charges.`;
       }),
     ].join('\n');
     out.push({ shipmentId, blNumber: first.blNumber, warningIds: ws.map(warningId), internalText: internal, customerText: customer, lineCostPerDayMinor: lineCost, gapPerDayMinor: gap, currency });

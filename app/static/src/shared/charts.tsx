@@ -1,16 +1,19 @@
 // Charts drawn by hand in SVG/HTML: no chart library, every colour a token or a validated palette value.
 import { useState } from 'react';
-import type { Attribution, ChargeScope, GapResult, Receipt } from '@tidemark/core';
+import type { Attribution, ChargeScope, CustomerContainerView, GapResult, Receipt } from '@tidemark/core';
 import { money } from './ui';
 
 // ---------- day strips ----------
 
-export interface StripRow {
+/** What the strip needs from a day: full receipts (ops) and customer days (portal) both fit. */
+export type DayLike=Pick<Receipt, 'date' | 'status' | 'tierIndex' | 'amountMinor' | 'explanation'>;
+
+export interface StripRow<R extends DayLike=Receipt> {
   id: string;
   label: string;
   side: 'line' | 'customer';
   scope: ChargeScope;
-  receipts: Map<string, Receipt>;
+  receipts: Map<string, R>;
 }
 
 export function rowsFromGap(gap: GapResult): { dates: string[]; rows: StripRow[] } {
@@ -30,7 +33,16 @@ export function rowsFromGap(gap: GapResult): { dates: string[]; rows: StripRow[]
   return { dates: [...dates].sort(), rows };
 }
 
-export function dayClass(r: Receipt): string {
+/** Customer-only rows for the portal: one row per charge scope, no line side. */
+export function rowsFromCustomerView(v: CustomerContainerView): { dates: string[]; rows: StripRow<CustomerContainerView['days'][number]>[] } {
+  const scopeName: Record<ChargeScope, string>={ DEMURRAGE: 'Demurrage', DETENTION: 'Detention', COMBINED: 'Combined D&D' };
+  const byScope=new Map<ChargeScope, Map<string, CustomerContainerView['days'][number]>>();
+  for(const d of v.days) (byScope.get(d.scope) ?? byScope.set(d.scope, new Map()).get(d.scope)!).set(d.date, d);
+  const rows=[...byScope.entries()].map(([scope, m]) => ({ id: `customer:${scope}`, label: scopeName[scope], side: 'customer' as const, scope, receipts: m }));
+  return { dates: [...new Set(v.days.map((d) => d.date))].sort(), rows };
+}
+
+export function dayClass(r: DayLike): string {
   if(r.status==='FREE') return 'tm-day--free';
   if(r.status==='EXCLUDED_OFFDAY' || r.status==='EXCLUDED_HOLIDAY') return 'tm-day--excluded';
   if(r.status==='UNPRICED') return 'tm-day--unpriced';
@@ -38,7 +50,7 @@ export function dayClass(r: Receipt): string {
   return t<=1 ? 'tm-day--t1' : t===2 ? 'tm-day--t2' : 'tm-day--t3';
 }
 
-function dayGlyph(r: Receipt): string {
+function dayGlyph(r: DayLike): string {
   if(r.status==='CHARGEABLE') return String(Math.min(r.tierIndex ?? 1, 9));
   if(r.status==='EXCLUDED_HOLIDAY') return 'H';
   if(r.status==='EXCLUDED_OFFDAY') return '';
@@ -46,18 +58,18 @@ function dayGlyph(r: Receipt): string {
   return '';
 }
 
-function dayAria(row: StripRow, r: Receipt): string {
+function dayAria(row: { label: string }, r: DayLike): string {
   const amount=r.amountMinor>0 ? `, ${money(r.amountMinor)}` : '';
   const what=r.status==='CHARGEABLE' ? `tier ${r.tierIndex}` : r.status==='FREE' ? 'free' : r.status==='UNPRICED' ? 'unpriced' : 'not counted';
   return `${row.label}, ${r.date}, ${what}${amount}`;
 }
 
-export function DayStrips(props: {
+export function DayStrips<R extends DayLike=Receipt>(props: {
   dates: string[];
-  rows: StripRow[];
+  rows: StripRow<R>[];
   activeDate?: string;
   selected?: ReadonlySet<string>;
-  onDay: (date: string, row: StripRow) => void;
+  onDay: (date: string, row: StripRow<R>) => void;
   testId?: string;
 }) {
   const { dates, rows }=props;

@@ -15,6 +15,31 @@ modules:
       title: Tidemark
       icon: resource:project;icon.svg
       layout: native
+  jiraServiceManagement:portalSubheader:
+    - key: tidemark-portal-statement
+      resource: portal
+      resolver:
+        function: portal-resolver
+      title: Tidemark — D&D statement
+      pages:
+        - portal
+        - my_requests
+      unlicensedAccess:
+        - customer
+        - unlicensed
+  jiraServiceManagement:portalRequestDetail:
+    - key: tidemark-portal-request
+      resource: portal
+      resolver:
+        function: portal-resolver
+      title: D&D days on this shipment
+      unlicensedAccess:
+        - customer
+        - unlicensed
+  scheduledTrigger:
+    - key: tidemark-early-warnings
+      function: early-warnings
+      interval: day
   sql:
     - key: main
       engine: mysql
@@ -36,17 +61,27 @@ modules:
       handler: index.migrate
     - key: selftest
       handler: index.selfTestTrigger
+    - key: portal-resolver
+      handler: index.portalHandler
+    - key: early-warnings
+      handler: index.earlyWarningsTrigger
+      timeoutSeconds: 300
 resources:
   - key: ledger
     path: static/build/ledger
   - key: project
     path: static/build/project
+  - key: portal
+    path: static/build/portal
 permissions:
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
     - manage:jira-configuration
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - manage:servicedesk-customer
   content:
     styles:
       - unsafe-inline
