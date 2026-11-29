@@ -1,4 +1,4 @@
-export const coreVersion='0.2.0-L2';
+export const coreVersion='0.5.0-L5';
 
 export * from './model/schemas';
 export * from './model/money';
@@ -17,6 +17,11 @@ export * from './gap/attribution';
 export * from './gap/fix';
 export * from './exposure/exposure';
 export * from './exposure/earlyWarnings';
+export * from './billing/sha256';
+export * from './billing/customerView';
+export * from './billing/snapshot';
+export * from './billing/disputes';
+export * from './billing/warningDigest';
 export * from './seed/prng';
 export * from './seed/generate';
 

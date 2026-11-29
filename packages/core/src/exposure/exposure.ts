@@ -35,7 +35,9 @@ export interface ChargeExposure {
   /** Paid to the line but not yet recovered from the customer (the float). */
   outstandingMinor: number;
   disputedMinor: number;
-  /** Line charge the customer terms will never pay back (line − customer, if positive). */
+  /** Disputed amounts the forwarder accepted: credited to the customer, so never collected. */
+  creditedMinor: number;
+  /** Line charge that will never come back: line − customer (if positive) plus accepted credits. */
   unrecoverableMinor: number;
   agingDays: number | null;
   agingBucket: AgingKey | null;
@@ -50,6 +52,7 @@ export interface Totals {
   collectedMinor: number;
   outstandingMinor: number;
   disputedMinor: number;
+  creditedMinor: number;
   unrecoverableMinor: number;
   financingCostToDateMinor: number;
   financingCostInWindowMinor: number;
@@ -88,6 +91,7 @@ function emptyTotals(): Totals {
     collectedMinor: 0,
     outstandingMinor: 0,
     disputedMinor: 0,
+    creditedMinor: 0,
     unrecoverableMinor: 0,
     financingCostToDateMinor: 0,
     financingCostInWindowMinor: 0,
@@ -101,6 +105,7 @@ function add(t: Totals, c: ChargeExposure) {
   t.collectedMinor+=c.collectedMinor;
   t.outstandingMinor+=c.outstandingMinor;
   t.disputedMinor+=c.disputedMinor;
+  t.creditedMinor+=c.creditedMinor;
   t.unrecoverableMinor+=c.unrecoverableMinor;
   t.financingCostToDateMinor+=c.financingCostToDateMinor;
   t.financingCostInWindowMinor+=c.financingCostInWindowMinor;
@@ -157,6 +162,8 @@ export function exposure(input: ExposureInput): Exposure {
     const collected=pays.filter((p) => p.party==='CUSTOMER').reduce((s, p) => s + p.amountMinor, 0);
     const invoiced=c.invoicedToCustomerAt!==undefined && Date.parse(c.invoicedToCustomerAt)<=asOfMs;
     const disputed=input.disputes.filter((d) => d.chargeId===c.id && OPEN_DISPUTE.has(d.status)).reduce((s, d) => s + (d.amountMinor ?? 0), 0);
+    // Accepted disputes are credits: the customer will not pay them. Rejected ones are owed again.
+    const credited=input.disputes.filter((d) => d.chargeId===c.id && d.status==='ACCEPTED').reduce((s, d) => s + (d.amountMinor ?? 0), 0);
     const outstanding=Math.max(0, paidToLine - collected);
 
     // Float over time: line payments add, customer payments subtract.
@@ -184,7 +191,8 @@ export function exposure(input: ExposureInput): Exposure {
       collectedMinor: collected,
       outstandingMinor: outstanding,
       disputedMinor: disputed,
-      unrecoverableMinor: Math.max(0, c.lineAmountMinor - c.customerAmountMinor),
+      creditedMinor: credited,
+      unrecoverableMinor: Math.max(0, c.lineAmountMinor - c.customerAmountMinor) + credited,
       agingDays,
       agingBucket: agingDays===null ? null : agingBucket(agingDays),
       financingCostToDateMinor: financingCost(segs, input.costOfCapitalAnnualBp),
@@ -214,7 +222,7 @@ export function exposure(input: ExposureInput): Exposure {
   const floatOn=(date: string) =>
     byCharge.reduce((sum, ce) => {
       const c=chargeById.get(ce.chargeId) as ContainerCharge;
-      const expected=ce.dueDate!==null && ce.dueDate<=date ? Math.max(0, c.customerAmountMinor - ce.collectedMinor - ce.disputedMinor) : 0;
+      const expected=ce.dueDate!==null && ce.dueDate<=date ? Math.max(0, c.customerAmountMinor - ce.collectedMinor - ce.disputedMinor - ce.creditedMinor) : 0;
       return sum + Math.max(0, ce.outstandingMinor - expected);
     }, 0);
   let unitDays=0n;

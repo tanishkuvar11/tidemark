@@ -16,6 +16,7 @@ export default defineConfig({
         'packages/core/src/model/**': { lines: 90 },
         'packages/core/src/gap/**': { lines: 95, functions: 95, branches: 85 },
         'packages/core/src/exposure/**': { lines: 95, functions: 95, branches: 85 },
+        'packages/core/src/billing/**': { lines: 95, functions: 95, branches: 80 },
         'packages/core/src/seed/**': { lines: 90 },
       },
     },
