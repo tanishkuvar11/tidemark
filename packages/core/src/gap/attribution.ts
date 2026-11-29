@@ -2,6 +2,7 @@ import type { ChargeRule, ChargeScope, Terms } from '../model/schemas';
 import { currencyExponent, formatMoney } from '../model/money';
 import { WEEKDAY_NAMES } from '../calendar/time';
 import { scopeLabel } from '../engine/explain';
+import { normalizeTerms } from './fix';
 
 /**
  * The independent "knobs" in which two sets of terms can differ. Attribution switches subsets of
@@ -38,7 +39,9 @@ function structureOf(t: Terms): string {
 }
 
 /** Dimensions where the two terms actually differ (the rest are dummies with exactly zero contribution). */
-export function differingDimensions(line: Terms, customer: Terms): Dimension[] {
+export function differingDimensions(lineIn: Terms, customerIn: Terms): Dimension[] {
+  const line=normalizeTerms(lineIn);
+  const customer=normalizeTerms(customerIn);
   const out: Dimension[]=[];
   if(structureOf(line)!==structureOf(customer)) out.push('structure');
   for(const dim of Object.keys(FIELDS) as (keyof typeof FIELDS)[]) {
@@ -57,7 +60,10 @@ export function differingDimensions(line: Terms, customer: Terms): Dimension[] {
  * Customer terms with the given dimensions switched to the line's values. With every dimension
  * switched the result is pricing-identical to the line terms, so the gap is zero.
  */
-export function hybridTerms(line: Terms, customer: Terms, switched: ReadonlySet<Dimension>): Terms {
+export function hybridTerms(lineIn: Terms, customerIn: Terms, switched: ReadonlySet<Dimension>): Terms {
+  // Price-identical normal form, so 'free days' and 'tiers' are independent knobs (see normalizeTiers).
+  const line=normalizeTerms(lineIn);
+  const customer=normalizeTerms(customerIn);
   const base=switched.has('structure') ? line : customer;
   if(base.mode==='AT_ACTUALS') return { ...base, id: `${customer.id}~hybrid` };
   const rules=base.rules.map((rule) => {

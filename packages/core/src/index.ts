@@ -14,6 +14,7 @@ export * from './engine/resolveTerms';
 export * from './gap/compare';
 export * from './gap/scenario';
 export * from './gap/attribution';
+export * from './gap/fix';
 export * from './exposure/exposure';
 export * from './exposure/earlyWarnings';
 export * from './seed/prng';

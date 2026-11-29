@@ -136,9 +136,10 @@ describe('generateDemo', () => {
     expect(cmp.customerLedger.charges.map((c) => c.totalMinor)).toEqual([2_500_000, 400_000]);
     expect(cmp.gapMinor).toBe(5_850_000); // ₹58,500
     const a=attributeGap(line, cust, (v) => compareTerms({ ...base, lineTerms: line, customerTerms: v }).gapMinor, 'INR');
+    // Shapley split (engine output, pinned; tiers are normalised so free days are an independent knob).
     expect(a.contributions.map((c) => [c.dimension, c.contributionMinor])).toEqual([
-      ['tiers', 3_116_700],
-      ['freeDays', 1_666_700],
+      ['freeDays', 2_716_700],
+      ['tiers', 2_066_700],
       ['dayCounting', 1_066_600],
     ]);
   });
