@@ -291,7 +291,7 @@ async function compareContainer(ctx: Ctx, world: World, shipment: Shipment, cont
   const gap=compareTerms({ ...base, lineTerms, customerTerms });
   const attribution=withAttribution ? attributeGap(lineTerms, customerTerms, (v) => compareTerms({ ...base, lineTerms, customerTerms: v }).gapMinor, gap.currency) : undefined;
   const [charge, disputes]=await Promise.all([ctx.repo.charges.get(`CHG-${container.id}`), ctx.repo.disputes.list({ charge_id: `CHG-${container.id}` })]);
-  return { container, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution } : {}), ...(charge ? { charge } : {}) };
+  return { container, events, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution } : {}), ...(charge ? { charge } : {}) };
 }
 
 // ---------- ledger and compare ----------
@@ -317,7 +317,9 @@ export async function getContainerLedger(ctx: Ctx, input: { containerId?: string
   if(!shipment) throw notFound(`Shipment ${shipmentId ?? ''}`.trim());
   const asOf=await asOfNow(ctx);
   const world=await worldFor(ctx, shipment.portCode);
-  const containers=await ctx.repo.containers.list({ shipment_id: shipment.id });
+  const listed=await ctx.repo.containers.list({ shipment_id: shipment.id });
+  const order=new Map(shipment.containerIds.map((id, i) => [id, i]));
+  const containers=listed.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
   const [customer, line, issue]=await Promise.all([ctx.repo.customers.get(shipment.customerId), ctx.repo.lines.get(shipment.lineId), ctx.repo.issueLinks.get(shipment.id)]);
   const comparisons: ContainerComparison[]=[];
   for(const c of containers) {
@@ -401,7 +403,15 @@ export async function getExposure(ctx: Ctx, input: { asOf?: string; window?: { f
   const [charges, payments, disputes, customers]=await Promise.all([ctx.repo.charges.list(), ctx.repo.payments.list(), ctx.repo.disputes.list(), ctx.repo.customers.list()]);
   const costOfCapitalAnnualBp=(await ctx.repo.getMeta<number>('costOfCapitalAnnualBp')) ?? 1200;
   const window=input.window ?? quarterOf(localDate(asOf, 'Asia/Kolkata'));
-  return { exposure: exposure({ charges, payments, disputes, customers, asOf, costOfCapitalAnnualBp, window }), customers };
+  const shipments=new Map((await ctx.repo.shipments.list()).map((s) => [s.id, s]));
+  const issueLinks=new Map((await ctx.repo.issueLinks.list()).map((l) => [l.shipmentId, l.issueKey]));
+  const links: ExposureResponse['links']={};
+  for(const c of charges) {
+    const s=shipments.get(c.shipmentId);
+    const key=issueLinks.get(c.shipmentId);
+    links[c.id]={ shipmentId: c.shipmentId, blNumber: s?.blNumber ?? c.shipmentId, ...(key ? { issueKey: key } : {}) };
+  }
+  return { exposure: exposure({ charges, payments, disputes, customers, asOf, costOfCapitalAnnualBp, window }), customers, links, window };
 }
 
 export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number }): Promise<EarlyWarningsResponse> {

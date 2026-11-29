@@ -1,24 +1,40 @@
-// Mock of the subset of @forge/bridge Tidemark uses. Resolver calls go straight to the
-// real handler code (app/src/resolvers/handlers.ts) backed by in-memory storage.
+// Mock of the subset of @forge/bridge Tidemark uses. Resolver calls go straight to the real handler
+// code (app/src/resolvers/handlers.ts) on an in-memory repository with a fake Jira, so the harness
+// exercises production logic end to end without Atlassian.
+//
+// URL parameters: surface=ledger|project, theme=light|dark, state=loading|error, data=empty,
+// issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup
 import { makeHandlers } from '../../app/src/resolvers/handlers';
 import { createMemoryRepository } from '../../app/src/storage/memory';
+import { createFakeJira } from '../../app/src/jira/port';
 import { setGlobalTheme } from '@atlaskit/tokens/set-global-theme';
 
 const params=new URLSearchParams(location.search);
 let seq=0;
+const repo=createMemoryRepository('harness');
 const handlers=makeHandlers({
-  repo: createMemoryRepository('harness'),
-  now: () => new Date().toISOString(),
+  repo,
+  jira: createFakeJira(),
+  now: () => '2026-12-15T10:00:00.000Z',
   newId: () => `harness-${String(++seq).padStart(6, '0')}`,
   selfTestRepo: () => createMemoryRepository('harness-selftest'),
-}) as unknown as Record<string, (p: unknown) => Promise<unknown>>;
+}) as unknown as Record<string, (p: unknown, c?: unknown) => Promise<unknown>>;
+
+const ready: Promise<string | undefined>=(async () => {
+  if(params.get('data')==='empty') return undefined;
+  await handlers.bootstrapDemo?.({}, { accountId: 'harness-user' });
+  const meta=await repo.getMeta<{ heroShipmentId: string }>('demo');
+  return meta ? (await repo.issueLinks.get(meta.heroShipmentId))?.issueKey : undefined;
+})();
 
 export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
-  if(params.get('state')==='error') throw new Error('Simulated resolver failure');
+  if(params.get('state')==='error') throw new Error('Simulated network failure');
   if(params.get('state')==='loading') return new Promise<T>(() => undefined);
+  const heroIssue=await ready;
   const fn=handlers[name];
   if(!fn) throw new Error(`Unknown resolver: ${name}`);
-  return (await fn(payload)) as T;
+  const issueKey=params.get('issue') ?? (params.get('surface')==='ledger' ? heroIssue : undefined);
+  return (await fn(payload, { accountId: 'harness-user', ...(issueKey ? { issueKey } : {}), projectKey: 'TDM' })) as T;
 }
 
 export const view={
@@ -27,10 +43,17 @@ export const view={
       const mode=params.get('theme')==='dark' ? 'dark' : 'light';
       // In Jira, view.theme.enable() loads the host theme; here we load the same ADS theme CSS.
       await setGlobalTheme({ colorMode: mode, light: 'light', dark: 'dark' });
-      document.body.style.background=mode==='dark' ? '#1D2125' : '#FFFFFF';
+      document.body.style.background=mode==='dark' ? '#1F1F21' : '#FFFFFF';
     },
   },
   async getContext() {
     return { theme: { colorMode: params.get('theme') ?? 'light' }, extension: {} };
+  },
+};
+
+export const router={
+  async navigate(url: string) {
+    console.log(`[harness] router.navigate(${url})`);
+    (window as unknown as { __navigations: string[] }).__navigations=[...((window as unknown as { __navigations?: string[] }).__navigations ?? []), url];
   },
 };

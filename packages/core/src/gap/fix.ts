@@ -3,7 +3,7 @@ import { formatMoney } from '../model/money';
 import { scopeLabel } from '../engine/explain';
 import { compareTerms } from './compare';
 import { heatmap, scenarioEvents, type ScenarioBase } from './scenario';
-import { DIMENSION_LABEL, differingDimensions, hybridTerms } from './attribution';
+import { differingDimensions, hybridTerms } from './attribution';
 
 // ---------- normalisation ----------
 
@@ -68,6 +68,8 @@ export interface FixResult {
 
 const RATE_STEP=5000; // suggest rates in whole ₹50 steps
 
+const MATCH_PHRASE: Record<string, string>={ freeDays: 'free days', tiers: 'rates and tiers', dayCounting: 'Sunday & holiday counting', dayBoundaries: 'first-day and part-day rules', tierNumbering: 'tier numbering' };
+
 function withRule(t: Terms, scope: ChargeRule['scope'], f: (r: ChargeRule) => ChargeRule): Terms {
   return { ...t, rules: t.rules.map((r) => (r.scope===scope ? f(r) : r)) };
 }
@@ -126,7 +128,7 @@ export function fixTheQuote(line: Terms, customerIn: Terms, base: ScenarioBase, 
   for(const dim of differingDimensions(line, customer)) {
     if(dim==='fx' || dim==='structure') continue;
     const t=hybridTerms(line, customer, new Set([dim]));
-    candidates.push({ id: `matchLine:${dim}`, kind: 'matchLine', title: `Match the line's ${DIMENSION_LABEL[dim].toLowerCase()}`, magnitude: 0.75, terms: { ...t, id: customer.id, name: customer.name }, gapAtTargetMinor: gapAt(t) });
+    candidates.push({ id: `matchLine:${dim}`, kind: 'matchLine', title: `Match the line's ${MATCH_PHRASE[dim]}`, magnitude: 0.75, terms: { ...t, id: customer.id, name: customer.name }, gapAtTargetMinor: gapAt(t) });
   }
 
   for(const rule of customer.rules) {

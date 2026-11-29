@@ -9,11 +9,11 @@ modules:
       viewportSize: large
   jira:projectPage:
     - key: tidemark-project-page
-      resource: simulator
+      resource: project
       resolver:
         function: resolver
       title: Tidemark
-      icon: resource:simulator;icon.svg
+      icon: resource:project;icon.svg
       layout: native
   sql:
     - key: main
@@ -39,11 +39,14 @@ modules:
 resources:
   - key: ledger
     path: static/build/ledger
-  - key: simulator
-    path: static/build/simulator
+  - key: project
+    path: static/build/project
 permissions:
   scopes:
     - storage:app
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
   content:
     styles:
       - unsafe-inline

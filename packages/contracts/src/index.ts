@@ -8,6 +8,7 @@ import {
   type Attribution,
   type Container,
   type ContainerCharge,
+  type ContainerEvent,
   type Customer,
   type Dispute,
   type EarlyWarning,
@@ -113,6 +114,7 @@ export interface BootstrapDemoResponse {
 
 export interface ContainerComparison {
   container: Container;
+  events: ContainerEvent[];
   lineTermsId: string;
   customerTermsId: string;
   gap: GapResult;
@@ -148,6 +150,9 @@ export interface HeatmapInputsResponse {
 export interface ExposureResponse {
   exposure: Exposure;
   customers: Customer[];
+  /** Per charge: where it lives, for drill-down links. */
+  links: Record<string, { shipmentId: string; blNumber: string; issueKey?: string }>;
+  window: { from: string; to: string };
 }
 
 export interface EarlyWarningRow extends EarlyWarning {

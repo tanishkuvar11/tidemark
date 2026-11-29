@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --mode ledger && vite build --mode simulator"
+    "build": "vite build --mode ledger && vite build --mode project"
   },
   "dependencies": {
     "@atlaskit/tokens": "*",
     "@forge/bridge": "*",
     "@tidemark/contracts": "*",
+    "@tidemark/core": "*",
     "@tidemark/ui-shared": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

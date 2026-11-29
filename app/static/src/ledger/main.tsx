@@ -1,4 +1,4 @@
-import { mount } from '../shared/mount.js';
-import { HelloSurface } from '../shared/HelloSurface.js';
+import { mount } from '../shared/mount';
+import { LedgerApp } from './LedgerApp';
 
-mount(<HelloSurface title="Tidemark — Evidence Ledger" surface="ledger" />);
+mount(<LedgerApp />);
