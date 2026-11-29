@@ -55,6 +55,18 @@ test.describe('screens (light and dark)', () => {
     await expect(page.getByTestId('empty')).toContainText('Nothing to simulate yet');
   });
 
+  test('ledger at issue-panel width: every day fits without sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto('/?surface=ledger');
+    const strips=page.getByTestId('strips').first();
+    await expect(strips).toBeVisible();
+    const fit=await strips.evaluate((el) => el.scrollWidth<=el.clientWidth + 1);
+    expect(fit).toBe(true);
+    const tabs=page.getByRole('tablist', { name: 'Containers' });
+    expect((await tabs.boundingBox())!.height).toBeLessThan(48); // one row
+    await shot(page, 'ledger-narrow');
+  });
+
   test('setup: data loaded but not linked offers to finish linking', async ({ page }) => {
     await page.goto('/?surface=project&tab=setup&data=unlinked');
     await page.getByTestId('finish-linking').click();

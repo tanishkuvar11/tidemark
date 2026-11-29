@@ -61,7 +61,17 @@ export function DayStrips(props: {
   testId?: string;
 }) {
   const { dates, rows }=props;
-  const showDate=(d: string, i: number) => i===0 || d.endsWith('-01') || new Date(`${d}T00:00:00Z`).getUTCDay()===1;
+  // Label the first day, month starts and Mondays, but never two labels within 4 cells (they collide).
+  const shown=new Set<number>();
+  let last=-99;
+  dates.forEach((d, i) => {
+    const want=i===0 || d.endsWith('-01') || new Date(`${d}T00:00:00Z`).getUTCDay()===1;
+    if(want && i - last>=4) {
+      shown.add(i);
+      last=i;
+    }
+  });
+  const showDate=(_d: string, i: number) => shown.has(i);
   return (
     <div className="tm-strips" data-testid={props.testId}>
       <div className="tm-dates" aria-hidden="true">

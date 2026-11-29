@@ -63,6 +63,9 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
   const totals=useMemo(() => data.containers.reduce((t, c) => ({ line: t.line + c.gap.lineTotalMinor, customer: t.customer + c.gap.customerTotalMinor, gap: t.gap + c.gap.gapMinor }), { line: 0, customer: 0, gap: 0 }), [data]);
   const attribution=useMemo(() => combine(data.containers), [data]);
   const strips=useMemo(() => (cmp ? rowsFromGap(cmp.gap) : { dates: [], rows: [] }), [cmp]);
+  const types=[...new Set(data.containers.map((c) => c.container.type))];
+  const mixedTypes=types.length>1;
+  const fleet=mixedTypes ? `${data.containers.length} containers` : `${data.containers.length}×${types[0] ?? ''}`;
   const currency=cmp?.gap.currency ?? 'INR';
   const running=data.containers.some((c) => c.gap.lineLedger.charges.some((ch) => ch.status==='RUNNING'));
 
@@ -113,7 +116,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
           </span>
         </div>
         <span className="tm-subtlest">
-          {data.line?.name} · {data.port?.name} · {data.shipment.vesselVoyage} · as of {instantLabel(data.asOf)} ({data.port?.timeZone})
+          {fleet} · {data.line?.name} · {data.port?.name} · {data.shipment.vesselVoyage} · as of {instantLabel(data.asOf)} ({data.port?.timeZone})
         </span>
       </header>
 
@@ -142,7 +145,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
       </section>
 
       <section className="tm-card tm-stack">
-        <div className="tm-row" role="tablist" aria-label="Containers">
+        <div className="tm-tabs tm-tabs--inline" role="tablist" aria-label="Containers">
           {data.containers.map((c) => (
             <button
               key={c.container.id}
@@ -157,7 +160,8 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
               }}
               data-testid={`container-${c.container.id}`}
             >
-              {c.container.id} · {c.container.type}{' '}
+              {c.container.id}
+              {mixedTypes ? ` · ${c.container.type}` : ''}{' '}
               <Money minor={c.gap.gapMinor} currency={c.gap.currency} signed />
             </button>
           ))}
