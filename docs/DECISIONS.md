@@ -50,3 +50,23 @@ Tokens 20 has no `@atlaskit/tokens/css` entry. In Jira, `view.theme.enable()` lo
 `@tidemark/core` exposes `src/index.ts` directly. The Forge bundler must transpile it from `node_modules` (symlinked workspace). This is checked at the first `forge deploy`. If it fails, core gets a `tsc` build step to `dist/` with `exports` pointing there.
 
 **Resolved 2026-11-29:** the first `forge deploy` bundled `@tidemark/core` from source. Rules: `app/tsconfig.json` stays a plain (non-composite) config for Forge's ts-loader; relative imports in Forge-bundled code are extensionless.
+
+## D14. Money representation
+Amounts are JS `number`s holding integer minor units, checked with `Number.isSafeInteger` (2^53 paise is about ₹90 trillion). Products that could overflow (pro-rating, and later financing cost) go through `mulDivRound`, which multiplies in `bigint` and rounds half away from zero. Display formatting (`formatMoney`) is hand-written, not `Intl`, so Node and every browser print the same string (INR uses Indian grouping).
+
+## D15. Container types are extensible
+`ContainerType` is any `NNXX` code (`20GP`, `40FR`, …). `KNOWN_CONTAINER_TYPES` lists the six common ones. A type with no tariff isn't an error: its chargeable days become `UNPRICED` and the ledger gets a warning.
+
+## D16. Engine semantics that the prompt left open
+- **PRORATE_HOURS** runs in local-day steps from the start instant, so DST days are 23h/25h, and the last step is charged pro rata. With NEXT_DAY_COUNTS the clock starts at the next local midnight.
+- **An end at exactly local midnight** doesn't touch that date (FULL_DAY).
+- **Events after `asOf`** are ignored (info warning), so replaying history at any `asOf` is consistent.
+- **Out-of-order events** (end before start) charge nothing for that clock, with a `warn` warning and PARTIAL confidence. This is safer for dispute-proof billing than guessing.
+- **Duplicate events:** the earliest is used, with a `warn` warning.
+- **Warnings** have `severity`: `info` (expected, e.g. still running) or `warn` (data problem). Confidence is PARTIAL if there is any `warn`.
+- **AT_ACTUALS** terms produce no charges of their own. Mirroring the line ledger happens in L2 `compareTerms`.
+- **Terms validation** (zod): tiers are contiguous with only the last one open-ended; the first tier covers the first chargeable day; COMBINED can't be mixed with split rules; one currency per Terms.
+- **Terms resolution precedence:** contract for this port > contract for all ports > port tariff > default. Ties go to the latest `validFrom`, then the lowest id. Every candidate gets a "why".
+
+## D17. Golden cases are generated from hand-written Python
+`packages/core/test/golden/build_cases.py` holds the hand-calculated expectations and arithmetic and writes `G*.json`. The engine is never used to produce expected values.

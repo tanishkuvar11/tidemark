@@ -1,0 +1,50 @@
+{
+  "id": "G37",
+  "title": "DST spring-forward with PRORATE_HOURS (America/New_York)",
+  "arithmetic": [
+    "Clocks jump from 02:00 to 03:00 on Sun 14 Mar 2027.",
+    "Step 1: Mar 13 10:00 EST to Mar 14 10:00 EDT is one local day (23 real hours), so it is a full day: 240000.",
+    "Step 2: Mar 14 10:00 to Mar 15 10:00 (24h): 240000.",
+    "Total 480000 (naive 24h arithmetic would give 1 day + 23/24)."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 0,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": null,
+            "ratePerDayMinor": 240000
+          }
+        ]
+      },
+      "partialDay": "PRORATE_HOURS",
+      "currency": "USD"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2027-03-13T10:00:00-05:00"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2027-03-15T10:00:00-04:00"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "CC",
+        "totalMinor": 480000
+      }
+    ]
+  },
+  "port": "USNYC"
+}

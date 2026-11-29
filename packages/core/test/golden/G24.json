@@ -1,0 +1,49 @@
+{
+  "id": "G24",
+  "title": "Detention-only terms while the container is still at the terminal",
+  "arithmetic": [
+    "Only DISCHARGED exists; the detention clock starts at gate-out, so it has not started.",
+    "0, status NOT_STARTED, informational warning only."
+  ],
+  "rules": [
+    {
+      "scope": "DETENTION",
+      "freeDays": 4,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 4,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 5,
+            "toDay": null,
+            "ratePerDayMinor": 120000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [
+      "NOT_STARTED"
+    ],
+    "charges": [
+      {
+        "scope": "DETENTION",
+        "status": "NOT_STARTED",
+        "pattern": "",
+        "totalMinor": 0
+      }
+    ]
+  },
+  "asOf": "2026-12-05T12:00:00+05:30"
+}

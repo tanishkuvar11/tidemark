@@ -1,0 +1,52 @@
+{
+  "id": "G18",
+  "title": "The same tiers read as ABSOLUTE day numbers",
+  "arithmetic": [
+    "Tiers: days 1-2 at Rs 1,000, day 3+ at Rs 2,000, counted from discharge.",
+    "Days 1-3 are free anyway; days 4-7 all fall in tier 2 at Rs 2,000.",
+    "4 x 200000 = 800000 (vs 600000 in G17)."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ]
+      },
+      "tierNumbering": "ABSOLUTE"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-07T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCCCC",
+        "totalMinor": 800000
+      }
+    ]
+  }
+}

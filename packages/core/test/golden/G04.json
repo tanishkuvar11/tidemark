@@ -1,0 +1,81 @@
+{
+  "id": "G04",
+  "title": "First day of tier 3",
+  "arithmetic": [
+    "Dec 1-7 = 7 days. Days 4-6 at Rs 1,000 = 300000; day 7 starts tier 3 at Rs 2,000 = 200000.",
+    "Total 500000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-07T08:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCCCC",
+        "totalMinor": 500000,
+        "amounts": [
+          0,
+          0,
+          0,
+          100000,
+          100000,
+          100000,
+          200000
+        ]
+      }
+    ]
+  }
+}

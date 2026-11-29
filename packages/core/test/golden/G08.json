@@ -1,0 +1,73 @@
+{
+  "id": "G08",
+  "title": "Days are counted in port-local time, not UTC",
+  "arithmetic": [
+    "Discharged 2026-12-01T20:00Z = Wed 2 Dec 01:30 IST.",
+    "Gate-out Sat 5 Dec 10:00 IST: Dec 2-5 = 4 local days (UTC dates would give 5).",
+    "Day 4 = Dec 5 at Rs 1,000 = 100000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T20:00:00Z"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-05T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFC",
+        "totalMinor": 100000
+      }
+    ]
+  }
+}

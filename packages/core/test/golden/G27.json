@@ -1,0 +1,75 @@
+{
+  "id": "G27",
+  "title": "No tariff for the container type",
+  "arithmetic": [
+    "The container is a 45HC; the tariff only has 40HC and 20GP.",
+    "Dec 1-5: 3 free, then days 4-5 chargeable but unpriced (U). 0, PARTIAL."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-05T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "PARTIAL",
+    "warnings": [
+      "NO_TARIFF_FOR_CONTAINER_TYPE"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFUU",
+        "totalMinor": 0
+      }
+    ]
+  },
+  "containerType": "45HC"
+}

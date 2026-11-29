@@ -1,0 +1,62 @@
+{
+  "id": "G19",
+  "title": "PRORATE_HOURS: the last part-day is charged pro rata",
+  "arithmetic": [
+    "1 free day; then Rs 2,400/day (Rs 100/hour). The clock runs in 24h steps from Tue 1 Dec 10:00.",
+    "Step 1: Dec 1 10:00 to Dec 2 10:00, free.",
+    "Step 2: Dec 2 10:00 to Dec 3 10:00, a full day: 240000.",
+    "Step 3: Dec 3 10:00 to 16:00 = 6h of 24h: 240000 x 6/24 = 60000.",
+    "Total 300000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 1,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 1,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 2,
+            "toDay": null,
+            "ratePerDayMinor": 240000
+          }
+        ]
+      },
+      "partialDay": "PRORATE_HOURS"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-03T16:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FCC",
+        "totalMinor": 300000,
+        "amounts": [
+          0,
+          240000,
+          60000
+        ]
+      }
+    ],
+    "explanations": {
+      "2": "Day 3 of demurrage (Thu 3 Dec 2026): tier 2 (days 2+) at ₹2,400/day under Golden Line tariff. Part day: 6h of 24h (25%), charged ₹600."
+    }
+  }
+}

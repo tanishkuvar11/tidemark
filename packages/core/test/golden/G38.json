@@ -1,0 +1,46 @@
+{
+  "id": "G38",
+  "title": "DST with FULL_DAY calendar counting",
+  "arithmetic": [
+    "Local dates touched: Mar 13, 14, 15 = 3 days x 240000 = 720000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 0,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": null,
+            "ratePerDayMinor": 240000
+          }
+        ]
+      },
+      "currency": "USD"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2027-03-13T10:00:00-05:00"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2027-03-15T10:00:00-04:00"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "CCC",
+        "totalMinor": 720000
+      }
+    ]
+  },
+  "port": "USNYC"
+}

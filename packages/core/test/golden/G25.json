@@ -1,0 +1,69 @@
+{
+  "id": "G25",
+  "title": "Gate-out recorded but discharge missing",
+  "arithmetic": [
+    "The demurrage clock cannot start without DISCHARGED. 0, PARTIAL."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "PARTIAL",
+    "warnings": [
+      "MISSING_START_EVENT"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "NOT_STARTED",
+        "pattern": "",
+        "totalMinor": 0
+      }
+    ]
+  }
+}

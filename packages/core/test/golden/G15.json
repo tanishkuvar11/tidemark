@@ -1,0 +1,83 @@
+{
+  "id": "G15",
+  "title": "WORKING days: a holiday after free time is excluded when configured",
+  "arithmetic": [
+    "As G14, with exclusionsApplyAfterFreeTime=true. Fri 25 is excluded (H).",
+    "Thu 24 = day 4, Sat 26 = day 5. 2 x 100000 = 200000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "dayCounting": "WORKING",
+      "exclusionsApplyAfterFreeTime": true
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-21T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-26T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCHC",
+        "totalMinor": 200000
+      }
+    ],
+    "explanations": {
+      "4": "Fri 25 Dec 2026 is not counted for demurrage: holiday (Christmas), excluded even after free time under Golden Line tariff."
+    }
+  },
+  "holidays": [
+    {
+      "date": "2026-12-25",
+      "name": "Christmas"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "G34",
+  "title": "Events after asOf are ignored",
+  "arithmetic": [
+    "The gate-out on Dec 10 is after asOf (Dec 5 12:00), so the container is treated as still at the terminal.",
+    "Same as G21: 200000, RUNNING."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-10T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [
+      "EVENT_AFTER_AS_OF",
+      "RUNNING"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "RUNNING",
+        "pattern": "FFFCC",
+        "totalMinor": 200000
+      }
+    ]
+  },
+  "asOf": "2026-12-05T12:00:00+05:30"
+}

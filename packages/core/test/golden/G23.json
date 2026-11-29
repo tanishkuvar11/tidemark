@@ -1,0 +1,102 @@
+{
+  "id": "G23",
+  "title": "Split demurrage and detention on the same events",
+  "arithmetic": [
+    "Demurrage Dec 1 to gate-out Dec 4: FFFC = 100000.",
+    "Detention Dec 4 to empty return Dec 12 = 9 days (Dec 4 counts for both, START_DAY_COUNTS).",
+    "Detention: 4 free, then days 5-9 = 5 x 120000 = 600000.",
+    "Ledger total 700000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    },
+    {
+      "scope": "DETENTION",
+      "freeDays": 4,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 4,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 5,
+            "toDay": null,
+            "ratePerDayMinor": 120000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_IN_EMPTY",
+      "at": "2026-12-12T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFC",
+        "totalMinor": 100000
+      },
+      {
+        "scope": "DETENTION",
+        "status": "CLOSED",
+        "pattern": "FFFFCCCCC",
+        "totalMinor": 600000
+      }
+    ]
+  }
+}

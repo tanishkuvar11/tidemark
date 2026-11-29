@@ -1,0 +1,88 @@
+{
+  "id": "G02",
+  "title": "Last free day, then the first chargeable day",
+  "arithmetic": [
+    "Discharged Tue 1 Dec, gated out Fri 4 Dec 09:00.",
+    "Days 1-3 (Dec 1-3) free.",
+    "Day 4 (Dec 4) is in tier 2 (days 4-6) at Rs 1,000.",
+    "Total Rs 1,000 = 100000 paise."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T09:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFC",
+        "totalMinor": 100000,
+        "amounts": [
+          0,
+          0,
+          0,
+          100000
+        ]
+      }
+    ],
+    "explanations": {
+      "0": "Day 1 of demurrage (Tue 1 Dec 2026): free — day 1 of 3 free days under Golden Line tariff §4.1.",
+      "3": "Day 4 of demurrage (Fri 4 Dec 2026): tier 2 (days 4–6) at ₹1,000/day under Golden Line tariff §4.2."
+    }
+  },
+  "clauseRefs": {
+    "DEMURRAGE.freeDays": "§4.1",
+    "DEMURRAGE.tiers": "§4.2"
+  }
+}

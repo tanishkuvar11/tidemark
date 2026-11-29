@@ -1,0 +1,71 @@
+{
+  "id": "G21",
+  "title": "Missing end event: counted up to asOf",
+  "arithmetic": [
+    "No gate-out yet. asOf is Sat 5 Dec 12:00 IST.",
+    "Dec 1-5 = 5 days; days 4 and 5 at Rs 1,000 = 200000. Status RUNNING."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [
+      "RUNNING"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "RUNNING",
+        "pattern": "FFFCC",
+        "totalMinor": 200000
+      }
+    ]
+  },
+  "asOf": "2026-12-05T12:00:00+05:30"
+}

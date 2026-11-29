@@ -1,0 +1,64 @@
+{
+  "id": "G17",
+  "title": "Tier numbering AFTER_FREE_TIME",
+  "arithmetic": [
+    "3 free days. Tiers are numbered from the first chargeable day: chargeable days 1-2 at Rs 1,000, day 3+ at Rs 2,000.",
+    "Dec 1-7 = 7 days. Days 4 and 5 are chargeable days 1 and 2, at 100000 each. Days 6 and 7 are chargeable days 3 and 4, at 200000 each.",
+    "Total 2 x 100000 + 2 x 200000 = 600000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ]
+      },
+      "tierNumbering": "AFTER_FREE_TIME"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-07T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCCCC",
+        "totalMinor": 600000,
+        "amounts": [
+          0,
+          0,
+          0,
+          100000,
+          100000,
+          200000,
+          200000
+        ]
+      }
+    ],
+    "explanations": {
+      "3": "Day 4 of demurrage (Fri 4 Dec 2026): tier 1 (chargeable days 1–2) at ₹1,000/day under Golden Line tariff."
+    }
+  }
+}

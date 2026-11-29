@@ -28,3 +28,24 @@
 **Deploy fixes (2026-11-29):** Forge bundles with webpack + ts-loader using `app/tsconfig.json`, so (1) the project-reference config moved to `app/tsconfig.check.json` and `app/tsconfig.json` is a plain config; (2) relative imports in `app/src` and `packages/core/src` are extensionless (webpack doesn't map `.js` to `.ts`). The workspace TypeScript package `@tidemark/core` bundles fine, which closes risk D13.
 
 **Notes:** the owner created a team-managed Kanban space "My Kanban Space" (key `KAN`) with KAN-1. The `TDM` demo project is still to be created (L4 bootstrap or admin project picker). In the new Jira UI, issue panels open from the apps (⬡) button under the title, and the project page shows as a "Tidemark" tab in the space header.
+
+## 2026-11-29 — Layer 1 ✅ GREEN (pure calculation engine)
+**Built** (`packages/core`)
+- `model/`: zod schemas for Port, HolidayCalendar, Container (ISO 6346 validated), ContainerEvent (import kinds + export extension points), TariffTier/TierList, ChargeRule (all conventions with defaults), Terms (kind, validity, mode, billing, fx, clauseRefs), Customer, Line, Shipment, Dispute, Payment. Money helpers (`mulDivRound`, `formatMoney`). ISO 6346 check digit.
+- `calendar/`: `countDays`, port-local day records (FREE / CHARGEABLE / EXCLUDED_OFFDAY / EXCLUDED_HOLIDAY) with reasons, FULL_DAY and PRORATE_HOURS, DST-aware, explicit `asOf`.
+- `engine/`: `calculate` → Ledger with one Receipt per day (tier, rate, amount, events, rule ref, clause ref, explanation sentence), warnings with severity, COMPLETE/PARTIAL confidence. `resolveTerms` with precedence and per-candidate reasons. `explain` builds sentences from structured data only.
+
+**Gate L1**
+| Check | Result |
+|---|---|
+| `npm run typecheck` | ✅ |
+| `npm run test:coverage` | ✅ 132 tests, 6 files |
+| Golden cases | ✅ 41 hand-calculated (`test/golden/G01–G41.json`), every enum option, tier boundaries, WORKING + holidays, DST, all 6 container types, data-problem cases |
+| Property tests (fast-check) | ✅ 7 properties × 100–300 runs: monotonicity, zero within free time, total = Σ receipts, holiday never raises charge, whole-day shift invariance, explanations/rates present, determinism |
+| Coverage | ✅ core: 100% lines, 97.3% branches; thresholds enforced (engine/calendar ≥95% lines/functions, ≥90% branches) |
+| No Forge imports / no clock reads in core | ✅ `test/purity.test.ts` |
+| Tag `layer-1-green` | ✅ |
+
+**Caught during the layer:** an ISO 6346 example written from memory (`TGHU7604307`) was wrong. The hand derivation gives check digit 8; the test was fixed and the derivation added to it.
+
+**Deferred to L2:** AT_ACTUALS mirroring, FX, projections of when free time ends.

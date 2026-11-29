@@ -1,0 +1,55 @@
+{
+  "id": "G39",
+  "title": "Custom weekly off-days (Friday and Saturday)",
+  "arithmetic": [
+    "weeklyOffDays [5, 6]. Discharged Thu 3 Dec = day 1.",
+    "Fri 4 and Sat 5 are excluded during free time. Sun 6 = day 2. Mon 7 = day 3 at Rs 1,000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 2,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "dayCounting": "WORKING",
+      "weeklyOffDays": [
+        5,
+        6
+      ]
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-03T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-07T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FXXFC",
+        "totalMinor": 100000
+      }
+    ]
+  }
+}

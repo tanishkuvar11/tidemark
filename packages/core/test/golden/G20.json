@@ -1,0 +1,52 @@
+{
+  "id": "G20",
+  "title": "PRORATE_HOURS with NEXT_DAY_COUNTS",
+  "arithmetic": [
+    "The clock starts at the next local midnight, Wed 2 Dec 00:00.",
+    "Dec 2 00:00 to Dec 3 00:00 is free. Dec 3 00:00 to 06:00 = 6h: 240000 x 6/24 = 60000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 1,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 1,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 2,
+            "toDay": null,
+            "ratePerDayMinor": 240000
+          }
+        ]
+      },
+      "partialDay": "PRORATE_HOURS",
+      "firstDayConvention": "NEXT_DAY_COUNTS"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-03T06:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FC",
+        "totalMinor": 60000
+      }
+    ]
+  }
+}

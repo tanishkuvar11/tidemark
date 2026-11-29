@@ -1,0 +1,74 @@
+{
+  "id": "G35",
+  "title": "The clock started before the terms were valid",
+  "arithmetic": [
+    "Terms are valid from 2027-01-01; discharge was 2026-12-01. Calculated anyway (FFFC = 100000) but flagged PARTIAL."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "PARTIAL",
+    "warnings": [
+      "TERMS_NOT_VALID_ON_DATE"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFC",
+        "totalMinor": 100000
+      }
+    ]
+  },
+  "validFrom": "2027-01-01"
+}

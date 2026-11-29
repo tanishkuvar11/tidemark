@@ -1,0 +1,112 @@
+{
+  "id": "G28",
+  "title": "Container type 20GP",
+  "arithmetic": [
+    "2 free days, then Rs 500/day for 20GP.",
+    "Dec 1-5 = 5 days; days 3, 4, 5 are chargeable.",
+    "3 x 50000 = 150000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 2,
+      "tiersByContainerType": {
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 50000
+          }
+        ],
+        "40GP": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ],
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 110000
+          }
+        ],
+        "45HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 130000
+          }
+        ],
+        "20RF": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 150000
+          }
+        ],
+        "40RF": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 250000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-05T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFCCC",
+        "totalMinor": 150000
+      }
+    ]
+  },
+  "containerType": "20GP"
+}

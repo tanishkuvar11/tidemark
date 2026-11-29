@@ -1,0 +1,60 @@
+{
+  "id": "G22",
+  "title": "COMBINED free time from discharge to empty return",
+  "arithmetic": [
+    "5 combined free days; Rs 1,500/day for days 6-10, Rs 3,000/day from day 11.",
+    "Discharge Dec 1 to empty return Dec 12 = 12 days (the gate-out on Dec 4 does not stop the clock).",
+    "Days 6-10: 5 x 150000 = 750000. Days 11-12: 2 x 300000 = 600000. Total 1350000."
+  ],
+  "rules": [
+    {
+      "scope": "COMBINED",
+      "freeDays": 5,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 5,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 6,
+            "toDay": 10,
+            "ratePerDayMinor": 150000
+          },
+          {
+            "fromDay": 11,
+            "toDay": null,
+            "ratePerDayMinor": 300000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_IN_EMPTY",
+      "at": "2026-12-12T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "COMBINED",
+        "status": "CLOSED",
+        "pattern": "FFFFFCCCCCCC",
+        "totalMinor": 1350000
+      }
+    ]
+  }
+}

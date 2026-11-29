@@ -1,0 +1,27 @@
+{
+  "id": "G41",
+  "title": "At-actuals customer terms",
+  "arithmetic": [
+    "AT_ACTUALS terms have no rules of their own: the customer pays exactly the line's charge (compared in Layer 2).",
+    "No charges here; informational warning only."
+  ],
+  "rules": [],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [
+      "AT_ACTUALS_TERMS"
+    ],
+    "charges": []
+  },
+  "mode": "AT_ACTUALS"
+}
