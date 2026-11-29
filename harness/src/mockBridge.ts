@@ -2,7 +2,7 @@
 // code (app/src/resolvers/handlers.ts) on an in-memory repository with a fake Jira, so the harness
 // exercises production logic end to end without Atlassian.
 //
-// URL parameters: surface=ledger|project, theme=light|dark, state=loading|error, data=empty,
+// URL parameters: surface=ledger|project, theme=light|dark, state=loading|error, data=empty|unlinked,
 // issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup
 import { makeHandlers } from '../../app/src/resolvers/handlers';
 import { createMemoryRepository } from '../../app/src/storage/memory';
@@ -23,6 +23,11 @@ const handlers=makeHandlers({
 const ready: Promise<string | undefined>=(async () => {
   if(params.get('data')==='empty') return undefined;
   const ctx={ accountId: 'harness-user' };
+  // data=unlinked: demo data in storage but no Jira links (e.g. an earlier load that timed out).
+  if(params.get('data')==='unlinked') {
+    await handlers.bootstrapDemo?.({ linkJira: false }, ctx);
+    return undefined;
+  }
   const boot=(await handlers.bootstrapDemo?.({}, ctx)) as { ok: boolean; data?: { jira?: { projectKey?: string; remaining?: number } } };
   let remaining=boot.data?.jira?.remaining ?? 0;
   for(let i=0; i<10 && remaining>0; i++) {

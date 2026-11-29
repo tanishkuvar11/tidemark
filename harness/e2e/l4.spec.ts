@@ -55,6 +55,15 @@ test.describe('screens (light and dark)', () => {
     await expect(page.getByTestId('empty')).toContainText('Nothing to simulate yet');
   });
 
+  test('setup: data loaded but not linked offers to finish linking', async ({ page }) => {
+    await page.goto('/?surface=project&tab=setup&data=unlinked');
+    await page.getByTestId('finish-linking').click();
+    await expect(page.getByText(/40 issues created, 0 existing issues linked/)).toBeVisible();
+    await expect(page.getByText('Linked to 40 issues in project TDM.')).toBeVisible();
+    await expect(page.getByTestId('finish-linking')).toHaveCount(0);
+    await expect(page.getByTestId('open-hero')).toBeVisible();
+  });
+
   test('loading and error states', async ({ page }) => {
     await page.goto('/?surface=ledger&state=loading');
     await expect(page.locator('[aria-busy="true"]')).toBeVisible();

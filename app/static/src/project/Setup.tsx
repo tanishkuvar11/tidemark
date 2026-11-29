@@ -91,6 +91,16 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
               {s.counts.shipments} shipments · {s.counts.containers} containers · {s.counts.terms} sets of terms · demo clock {s.asOf?.slice(0, 10)}
             </span>
             <span>{s.projectKey ? `Linked to ${s.linkedIssues} issues in project ${s.projectKey}.` : 'Not linked to Jira issues yet.'}</span>
+            {s.linkedIssues<(s.counts.shipments ?? 0) && !running && !result?.jira && (
+              <Message tone="warning" title={`${(s.counts.shipments ?? 0)-s.linkedIssues} shipments have no Jira issue yet`}>
+                <span>Issues that already exist in Jira are reused, so nothing is duplicated.</span>
+                <div>
+                  <Button appearance="primary" onClick={() => load(s.projectKey ?? undefined)} testId="finish-linking">
+                    Finish linking Jira issues
+                  </Button>
+                </div>
+              </Message>
+            )}
           </div>
         )}
         {running && (
