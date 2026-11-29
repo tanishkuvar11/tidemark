@@ -20,7 +20,7 @@ import {
   type Terms,
   type WarningContext,
 } from '@tidemark/core';
-import { WORKFLOW_JIRA_LABEL, type CallContext, type IssueLink, type JiraLinkResult, type JiraProjectOption, type SetupStatus, type WorkflowState } from '@tidemark/contracts';
+import { toWireAttribution, WORKFLOW_JIRA_LABEL, type CallContext, type IssueLink, type JiraLinkResult, type JiraProjectOption, type SetupStatus, type WorkflowState } from '@tidemark/contracts';
 import type {
   BootstrapDemoResponse,
   ContainerComparison,
@@ -352,7 +352,7 @@ async function compareContainer(ctx: Ctx, world: World, shipment: Shipment, cont
   const gap=compareTerms({ ...base, lineTerms, customerTerms });
   const attribution=withAttribution ? attributeGap(lineTerms, customerTerms, (v) => compareTerms({ ...base, lineTerms, customerTerms: v }).gapMinor, gap.currency) : undefined;
   const [charge, disputes]=await Promise.all([ctx.repo.charges.get(`CHG-${container.id}`), ctx.repo.disputes.list({ charge_id: `CHG-${container.id}` })]);
-  return { container, events, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution } : {}), ...(charge ? { charge } : {}) };
+  return { container, events, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution: toWireAttribution(attribution) } : {}), ...(charge ? { charge } : {}) };
 }
 
 // ---------- ledger and compare ----------

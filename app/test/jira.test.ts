@@ -156,3 +156,26 @@ describe('linkDemoIssues guards', () => {
     expect(ok(await h.linkDemoIssues({ projectKey: 'NOPE' }, admin)).message).toMatch(/not found/);
   });
 });
+
+describe('resolver responses cross the Forge boundary', () => {
+  it('every read response is plain JSON (no bigint, Map, Date) and round-trips unchanged', async () => {
+    const { h, repo }=setup();
+    await loadAll(h);
+    const hero=(await repo.issueLinks.get(demo.hero.shipmentId))!;
+    const calls: [string, Promise<Result<unknown>>][]=[
+      ['setupStatus', h.setupStatus({})],
+      ['getContainerLedger', h.getContainerLedger({}, { issueKey: hero.issueKey })],
+      ['compare', h.compare({ containerId: demo.hero.containerId })],
+      ['getHeatmapInputs', h.getHeatmapInputs({})],
+      ['getExposure', h.getExposure({})],
+      ['listEarlyWarnings', h.listEarlyWarnings({})],
+      ['listJiraProjects', h.listJiraProjects({})],
+    ];
+    for(const [name, p] of calls) {
+      const r=await p;
+      expect(r.ok, name).toBe(true);
+      expect(() => JSON.stringify(r), name).not.toThrow();
+      expect(JSON.parse(JSON.stringify(r)), name).toEqual(r);
+    }
+  });
+});

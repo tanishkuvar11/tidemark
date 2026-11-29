@@ -29,7 +29,7 @@ function combine(list: ContainerComparison[]): Attribution | null {
       return { ...k, humanReason: `${what}: ${effect}${n>1 ? ` across ${n} containers` : ''}.` };
     })
     .sort((a, b) => Math.abs(b.contributionMinor) - Math.abs(a.contributionMinor));
-  const first=withA[0]?.attribution as Attribution;
+  const first=withA[0]?.attribution as NonNullable<ContainerComparison['attribution']>;
   return { ...first, gapMinor: withA.reduce((s, c) => s + (c.attribution?.gapMinor ?? 0), 0), contributions, exact: [], evaluations: 0 };
 }
 

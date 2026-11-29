@@ -45,7 +45,10 @@ export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   const fn=handlers[name];
   if(!fn) throw new Error(`Unknown resolver: ${name}`);
   const issueKey=params.get('issue') ?? (params.get('surface')==='ledger' ? heroIssue : undefined);
-  return (await fn(payload, { accountId: 'harness-user', ...(issueKey ? { issueKey } : {}), projectKey: 'TDM' })) as T;
+  const out=await fn(payload, { accountId: 'harness-user', ...(issueKey ? { issueKey } : {}), projectKey: 'TDM' });
+  // Forge sends resolver results as JSON; round-trip here so anything JSON can't carry (bigint,
+  // Map, Date, undefined in arrays) fails in the harness exactly as it would in Jira.
+  return JSON.parse(JSON.stringify(out)) as T;
 }
 
 export const view={

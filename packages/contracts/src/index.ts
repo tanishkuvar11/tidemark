@@ -117,13 +117,23 @@ export interface BootstrapDemoResponse {
   durationMs: number;
 }
 
+/**
+ * Attribution as it crosses the resolver boundary. Forge serializes responses as JSON, which has no
+ * bigint, so the exact Shapley fractions travel as decimal strings.
+ */
+export type WireAttribution=Omit<Attribution, 'exact'> & { exact: { dimension: Attribution['exact'][number]['dimension']; numerator: string; denominator: string }[] };
+
+export function toWireAttribution(a: Attribution): WireAttribution {
+  return { ...a, exact: a.exact.map((e) => ({ dimension: e.dimension, numerator: e.numerator.toString(), denominator: e.denominator.toString() })) };
+}
+
 export interface ContainerComparison {
   container: Container;
   events: ContainerEvent[];
   lineTermsId: string;
   customerTermsId: string;
   gap: GapResult;
-  attribution?: Attribution;
+  attribution?: WireAttribution;
   charge?: ContainerCharge;
   disputes: Dispute[];
 }
