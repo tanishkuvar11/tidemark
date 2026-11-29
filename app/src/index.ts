@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { makeHandlers, type Logger } from './resolvers/handlers';
 import { createSqlRepository, schemaStatements } from './storage/sql';
 import { ensureSchema, forgeSqlClient, listMigrations } from './storage/forgeSql';
+import { forgeJira } from './jira/forgeJira';
+import type { CallContext } from '@tidemark/contracts';
 
 const LIVE_NS='live';
 const SELFTEST_NS='selftest';
@@ -17,6 +19,7 @@ const handlers=makeHandlers({
   repo,
   now: () => new Date().toISOString(),
   newId: () => randomUUID(),
+  jira: forgeJira('user'),
   log,
   selfTestRepo: () => createSqlRepository(forgeSqlClient, SELFTEST_NS),
   platformChecks: async () => {
@@ -29,9 +32,15 @@ const handlers=makeHandlers({
 
 const resolver=new Resolver();
 for(const [name, fn] of Object.entries(handlers)) {
-  resolver.define(name, async ({ payload }) => {
+  resolver.define(name, async ({ payload, context }) => {
     await ensureSchema();
-    return fn(payload as unknown);
+    const ext=(context as { extension?: { issue?: { key?: string }; project?: { key?: string } } }).extension;
+    const call: CallContext={
+      ...((context as { accountId?: string }).accountId ? { accountId: (context as { accountId: string }).accountId } : {}),
+      ...(ext?.issue?.key ? { issueKey: ext.issue.key } : {}),
+      ...(ext?.project?.key ? { projectKey: ext.project.key } : {}),
+    };
+    return (fn as (p: unknown, c: CallContext) => Promise<unknown>)(payload as unknown, call);
   });
 }
 

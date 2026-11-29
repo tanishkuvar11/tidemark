@@ -39,17 +39,31 @@ export type Result<T>={ ok: true; data: T; correlationId: string } | { ok: false
 // ---------- shared records ----------
 
 /** Link between a shipment and its Jira issue (created in L4). */
-export const IssueLinkSchema=z.object({ shipmentId: z.string().min(1), issueKey: z.string().min(1), issueId: z.string().min(1), projectKey: z.string().min(1) });
-export type IssueLink=z.infer<typeof IssueLinkSchema>;
-
 export const WORKFLOW_STATES=['RUNNING', 'READY_TO_BILL', 'BILLED', 'DISPUTED', 'SETTLED'] as const;
 export type WorkflowState=(typeof WORKFLOW_STATES)[number];
+export const WORKFLOW_LABEL: Readonly<Record<WorkflowState, string>>={ RUNNING: 'D&D: Running', READY_TO_BILL: 'D&D: Ready to bill', BILLED: 'D&D: Billed', DISPUTED: 'D&D: Disputed', SETTLED: 'D&D: Settled' };
+/** Jira labels cannot contain spaces; these mirror the workflow state on the issue. */
+export const WORKFLOW_JIRA_LABEL: Readonly<Record<WorkflowState, string>>={ RUNNING: 'dd-running', READY_TO_BILL: 'dd-ready-to-bill', BILLED: 'dd-billed', DISPUTED: 'dd-disputed', SETTLED: 'dd-settled' };
+
+export const IssueLinkSchema=z.object({ shipmentId: z.string().min(1), issueKey: z.string().min(1), issueId: z.string().min(1), projectKey: z.string().min(1), state: z.enum(WORKFLOW_STATES).optional() });
+export type IssueLink=z.infer<typeof IssueLinkSchema>;
+
+/** Identity and location supplied by the Forge runtime (never by the client payload). */
+export interface CallContext {
+  accountId?: string;
+  issueKey?: string;
+  projectKey?: string;
+}
 
 // ---------- inputs ----------
 
-export const BootstrapDemoInput=z.object({ seed: z.number().int().optional(), asOf: ISOInstantSchema.optional() }).strict();
+export const ProjectKeySchema=z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Project keys are 2–10 capital letters or digits, starting with a letter');
+export const BootstrapDemoInput=z.object({ seed: z.number().int().optional(), asOf: ISOInstantSchema.optional(), projectKey: ProjectKeySchema.optional(), linkJira: z.boolean().optional() }).strict();
+export const SetWorkflowStateInput=z.object({ shipmentId: z.string().min(1), state: z.enum(WORKFLOW_STATES) }).strict();
+export const EmptyInput=z.object({}).strict();
 export const ResetDemoInput=z.object({ confirm: z.literal(true) }).strict();
 export const LedgerInput=z.union([
+  z.object({}).strict(),
   z.object({ containerId: z.string().min(1) }).strict(),
   z.object({ issueKey: z.string().min(1) }).strict(),
   z.object({ shipmentId: z.string().min(1) }).strict(),
@@ -75,8 +89,21 @@ export type RecordPaymentRequest=z.input<typeof RecordPaymentInput>;
 
 // ---------- responses ----------
 
+export interface JiraLinkResult {
+  ok: boolean;
+  projectKey?: string;
+  projectCreated?: boolean;
+  issuesCreated: number;
+  issuesExisting: number;
+  /** Friendly reason when Jira linking failed; the data itself is still loaded. */
+  message?: string;
+  /** True when Tidemark could not create a project and the admin should pick one. */
+  needsProjectChoice?: boolean;
+}
+
 export interface BootstrapDemoResponse {
   created: boolean;
+  jira?: JiraLinkResult;
   asOf: string;
   counts: Record<string, number>;
   heroShipmentId: string;
@@ -96,6 +123,7 @@ export interface ContainerComparison {
 
 export interface LedgerResponse {
   asOf: string;
+  state: WorkflowState;
   shipment: Shipment;
   customer: Customer | undefined;
   line: Line | undefined;
@@ -134,6 +162,22 @@ export interface EarlyWarningsResponse {
   asOf: string;
   horizonDays: number;
   warnings: EarlyWarningRow[];
+}
+
+export interface SetupStatus {
+  demoLoaded: boolean;
+  asOf?: string;
+  projectKey?: string;
+  linkedIssues: number;
+  heroIssueKey?: string;
+  heroShipmentId?: string;
+  counts: Record<string, number>;
+}
+
+export interface JiraProjectOption {
+  id: string;
+  key: string;
+  name: string;
 }
 
 export interface UpsertTermsResponse {

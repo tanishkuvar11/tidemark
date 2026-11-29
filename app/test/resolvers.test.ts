@@ -80,7 +80,7 @@ describe('getContainerLedger / compare', () => {
       expect(r.ok).toBe(false);
       if(!r.ok) {
         expect(r.error.code).toBe('NOT_FOUND');
-        expect(r.error.message).toMatch(/not found/);
+        expect(r.error.message).toMatch(/not found|not linked/);
       }
     }
   });

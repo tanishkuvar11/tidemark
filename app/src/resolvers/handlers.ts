@@ -13,7 +13,10 @@ import {
   RecordPaymentInput,
   ResetDemoInput,
   ResolveDisputeInput,
+  SetWorkflowStateInput,
+  EmptyInput,
   UpsertTermsInput,
+  type CallContext,
   type Result,
   type SelfTestResponse,
 } from '@tidemark/contracts';
@@ -45,19 +48,19 @@ export interface HandlerDeps extends Ctx {
 
 const silent: Logger={ info: () => undefined, error: () => undefined };
 
-type Handler=(payload: unknown) => Promise<Result<unknown>>;
+type Handler=(payload: unknown, call?: CallContext) => Promise<Result<unknown>>;
 
 export function makeHandlers(deps: HandlerDeps) {
   const log=deps.log ?? silent;
 
-  function wrap<S extends z.ZodTypeAny, R>(name: string, schema: S, fn: (input: z.output<S>) => Promise<R>): (payload: unknown) => Promise<Result<R>> {
-    return async (payload) => {
+  function wrap<S extends z.ZodTypeAny, R>(name: string, schema: S, fn: (input: z.output<S>, ctx: Ctx) => Promise<R>): (payload: unknown, call?: CallContext) => Promise<Result<R>> {
+    return async (payload, call) => {
       const correlationId=deps.newId().slice(0, 8);
       const t0=Date.now();
       try {
         const parsed=schema.safeParse(payload ?? {});
         if(!parsed.success) throw new ServiceError('VALIDATION', 'Some of the details sent were not valid.', fieldErrorsOf(parsed.error));
-        const data=await fn(parsed.data);
+        const data=await fn(parsed.data, call ? { ...deps, call } : deps);
         log.info(`[tidemark] ${name} ok`, { correlationId, ms: Date.now() - t0 });
         return { ok: true, data, correlationId };
       } catch(e) {
@@ -76,17 +79,20 @@ export function makeHandlers(deps: HandlerDeps) {
       await deps.repo.setMeta('pings', prev + 1);
       return { message: greet(''), coreVersion, surface: p.surface ?? 'unknown', pingCount: (await deps.repo.getMeta<number>('pings')) ?? -1 };
     }),
-    bootstrapDemo: wrap('bootstrapDemo', BootstrapDemoInput, (p) => svc.bootstrapDemo(deps, p)),
-    resetDemo: wrap('resetDemo', ResetDemoInput, () => svc.resetDemo(deps)),
-    getContainerLedger: wrap('getContainerLedger', LedgerInput, (p) => svc.getContainerLedger(deps, p)),
-    compare: wrap('compare', CompareInput, (p) => svc.compare(deps, p)),
-    getHeatmapInputs: wrap('getHeatmapInputs', HeatmapInputsInput, (p) => svc.getHeatmapInputs(deps, p)),
-    getExposure: wrap('getExposure', ExposureInput, (p) => svc.getExposure(deps, p)),
-    listEarlyWarnings: wrap('listEarlyWarnings', EarlyWarningsInput, (p) => svc.listEarlyWarnings(deps, p)),
-    upsertTerms: wrap('upsertTerms', UpsertTermsInput, (p) => svc.upsertTerms(deps, p)),
-    raiseDispute: wrap('raiseDispute', RaiseDisputeInput, (p) => svc.raiseDispute(deps, p)),
-    resolveDispute: wrap('resolveDispute', ResolveDisputeInput, (p) => svc.resolveDispute(deps, p)),
-    recordPayment: wrap('recordPayment', RecordPaymentInput, (p) => svc.recordPayment(deps, p)),
+    bootstrapDemo: wrap('bootstrapDemo', BootstrapDemoInput, (p, c) => svc.bootstrapDemo(c, p)),
+    resetDemo: wrap('resetDemo', ResetDemoInput, (_p, c) => svc.resetDemo(c)),
+    setupStatus: wrap('setupStatus', EmptyInput, (_p, c) => svc.setupStatus(c)),
+    listJiraProjects: wrap('listJiraProjects', EmptyInput, (_p, c) => svc.listJiraProjects(c)),
+    setWorkflowState: wrap('setWorkflowState', SetWorkflowStateInput, (p, c) => svc.setWorkflowState(c, p)),
+    getContainerLedger: wrap('getContainerLedger', LedgerInput, (p, c) => svc.getContainerLedger(c, p)),
+    compare: wrap('compare', CompareInput, (p, c) => svc.compare(c, p)),
+    getHeatmapInputs: wrap('getHeatmapInputs', HeatmapInputsInput, (p, c) => svc.getHeatmapInputs(c, p)),
+    getExposure: wrap('getExposure', ExposureInput, (p, c) => svc.getExposure(c, p)),
+    listEarlyWarnings: wrap('listEarlyWarnings', EarlyWarningsInput, (p, c) => svc.listEarlyWarnings(c, p)),
+    upsertTerms: wrap('upsertTerms', UpsertTermsInput, (p, c) => svc.upsertTerms(c, p)),
+    raiseDispute: wrap('raiseDispute', RaiseDisputeInput, (p, c) => svc.raiseDispute(c, p)),
+    resolveDispute: wrap('resolveDispute', ResolveDisputeInput, (p, c) => svc.resolveDispute(c, p)),
+    recordPayment: wrap('recordPayment', RecordPaymentInput, (p, c) => svc.recordPayment(c, p)),
     selfTest: wrap('selfTest', z.object({}).strict(), async (): Promise<SelfTestResponse> => {
       if(!deps.selfTestRepo) throw new ServiceError('FORBIDDEN', 'Self-test is not available here.');
       const repo=deps.selfTestRepo();
@@ -94,7 +100,7 @@ export function makeHandlers(deps: HandlerDeps) {
       const results=await runContract(repo);
       for(const c of (await deps.platformChecks?.()) ?? []) results.push({ name: `platform: ${c.name}`, ok: c.ok, ms: 0, ...(c.detail ? { error: c.detail } : {}) });
       // Service smoke test on the same backend: full demo load and the main reads, timed.
-      const sctx: Ctx={ repo, now: deps.now, newId: deps.newId };
+      const sctx: Ctx={ repo, now: deps.now, newId: deps.newId }; // no Jira: never touch the live site
       const step=async (name: string, fn: () => Promise<string | null>) => {
         const t0=Date.now();
         try {
