@@ -1,11 +1,17 @@
 // Mock of the subset of @forge/bridge Tidemark uses. Resolver calls go straight to the
 // real handler code (app/src/resolvers/handlers.ts) backed by in-memory storage.
-import { makeHandlers } from '../../app/src/resolvers/handlers.js';
-import { MemoryKv } from '../../app/src/storage/kv.js';
+import { makeHandlers } from '../../app/src/resolvers/handlers';
+import { createMemoryRepository } from '../../app/src/storage/memory';
 import { setGlobalTheme } from '@atlaskit/tokens/set-global-theme';
 
 const params=new URLSearchParams(location.search);
-const handlers=makeHandlers({ kv: new MemoryKv() }) as unknown as Record<string, (p: unknown) => Promise<unknown>>;
+let seq=0;
+const handlers=makeHandlers({
+  repo: createMemoryRepository('harness'),
+  now: () => new Date().toISOString(),
+  newId: () => `harness-${String(++seq).padStart(6, '0')}`,
+  selfTestRepo: () => createMemoryRepository('harness-selftest'),
+}) as unknown as Record<string, (p: unknown) => Promise<unknown>>;
 
 export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   if(params.get('state')==='error') throw new Error('Simulated resolver failure');

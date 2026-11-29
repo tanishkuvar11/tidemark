@@ -92,3 +92,31 @@ Cost of capital is in **basis points** (integers; 1200 = 12%), not a float perce
 
 ## D23. Early warnings
 Running clocks are projected by recalculating at `asOf + horizon`. EXPIRING = the first chargeable day falls within the horizon; CHARGING = already past free time. Each warning carries the line's per-day cost, the customer's per-day recovery on the same date, and the per-day gap.
+
+## D24. Storage: Forge SQL (decided in L3)
+Docs read 2026-11-29: the `sql` module (`engine: mysql`) is MySQL-compatible on TiDB, with one statement per call, no foreign keys, no documented transactions, JSON columns discouraged (use TEXT), SELECT timeout 5 s, request size 1 MiB, response size 4 MiB, 150 DML statements/s. Adding the module is a major version upgrade, approved with `forge deploy --approve MAJOR_VERSION_RULE`. Design:
+- One table per entity: `(ns, id)` primary key, indexed filter columns, full zod object as `payload MEDIUMTEXT`, plus a `tm_meta` key/value table.
+- **Namespaces (`ns`)** isolate live data (`live`) from the self-test (`selftest`). Every statement filters by `ns`.
+- Upserts are batched multi-row `INSERT ... ON DUPLICATE KEY UPDATE` (at most 200 rows and about 700 KB per statement). With no transactions, idempotent upserts mean a retried bootstrap converges.
+- Lists are paged (500 rows); `IN (...)` lists are chunked.
+- Migrations: idempotent `CREATE TABLE IF NOT EXISTS` through `migrationRunner`, run by the `avi:forge:installed/upgraded:app` trigger and also lazily, once per runtime instance, before every resolver call (`ensureSchema`). The lifecycle trigger only fires on major upgrades.
+
+## D25. Resolver contract
+- Every resolver input is a zod schema in `@tidemark/contracts` (a new workspace shared by the app and the UI).
+- Every resolver returns `Result<T>`: `{ ok: true, data, correlationId }` or `{ ok: false, error: { code, message, fieldErrors?, correlationId } }`.
+- Expected failures (`VALIDATION`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`) carry friendly messages. Anything unexpected becomes `INTERNAL` with a reference id, and the stack trace is logged with the same correlation id, never sent to the UI.
+- The UI helper `call()` unwraps the envelope and throws `ResolverError`.
+
+## D26. Self-test without a human
+A token-protected **web trigger** (`tidemark-selftest`; secret in the encrypted Forge variable `SELFTEST_TOKEN`; header `x-tidemark-selftest`) runs, on real Forge SQL in the `selftest` namespace:
+1. the repository contract suite;
+2. a migrations check;
+3. a service smoke test: full demo load, idempotent reload, hero ledger (gap Rs 58,500), heatmap inputs, exposure and early warnings, each timed.
+
+The URL and token live in the git-ignored `.env.selftest.local`; run it with `npm run selftest`. Without the token the trigger returns 403. It never touches the `live` namespace (also enforced in code).
+
+## D27. Guarded deploys
+Forge's bundler transpiles without typechecking, and it deployed a build with a TypeScript error during L3. Use `npm run deploy:dev`: it runs typecheck, all tests and the static build before `forge deploy`.
+
+## D28. Business "now"
+Services use the demo clock (`meta.demo.asOf`) when demo data is loaded, otherwise the wall clock. Core never reads a clock. Terms are resolved per container from its discharge date.

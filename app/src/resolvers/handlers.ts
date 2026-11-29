@@ -1,6 +1,27 @@
-// Resolver logic with no Forge imports, so the harness and tests can run it with MemoryKv.
+// Resolver table with no Forge imports, so the harness and tests run the exact production code.
+// Every handler validates its input with zod and returns a Result envelope; nothing throws to the UI.
+import { z, ZodError } from 'zod';
 import { coreVersion, greet } from '@tidemark/core';
-import type { Kv } from '../storage/kv';
+import {
+  BootstrapDemoInput,
+  CompareInput,
+  EarlyWarningsInput,
+  ExposureInput,
+  HeatmapInputsInput,
+  LedgerInput,
+  RaiseDisputeInput,
+  RecordPaymentInput,
+  ResetDemoInput,
+  ResolveDisputeInput,
+  UpsertTermsInput,
+  type Result,
+  type SelfTestResponse,
+} from '@tidemark/contracts';
+import { fieldErrorsOf, ServiceError, toAppError } from '../service/errors';
+import * as svc from '../service/services';
+import type { Ctx } from '../service/services';
+import type { Repository } from '../storage/repository';
+import { runContract } from '../storage/contract';
 
 export interface HelloResponse {
   message: string;
@@ -9,23 +30,112 @@ export interface HelloResponse {
   pingCount: number;
 }
 
-export interface HandlerDeps {
-  kv: Kv;
+export interface Logger {
+  info(msg: string, data?: Record<string, unknown>): void;
+  error(msg: string, data?: Record<string, unknown>): void;
 }
 
-export const PING_KEY='tidemark:l0:pings';
+export interface HandlerDeps extends Ctx {
+  log?: Logger;
+  /** Repository factory for the self-test namespace (never the live one). */
+  selfTestRepo?: () => Repository;
+  /** Extra checks only the Forge runtime can make (e.g. that migrations ran). */
+  platformChecks?: () => Promise<{ name: string; ok: boolean; detail?: string }[]>;
+}
+
+const silent: Logger={ info: () => undefined, error: () => undefined };
+
+type Handler=(payload: unknown) => Promise<Result<unknown>>;
 
 export function makeHandlers(deps: HandlerDeps) {
-  return {
-    // Writes to storage and reads back, proving the storage round trip.
-    async hello(payload: { surface?: string } | undefined): Promise<HelloResponse> {
-      const surface=typeof payload?.surface==='string' ? payload.surface : 'unknown';
-      const prev=(await deps.kv.get<number>(PING_KEY)) ?? 0;
-      await deps.kv.set(PING_KEY, prev + 1);
-      const readBack=(await deps.kv.get<number>(PING_KEY)) ?? -1;
-      return { message: greet(''), coreVersion, surface, pingCount: readBack };
-    },
-  };
+  const log=deps.log ?? silent;
+
+  function wrap<S extends z.ZodTypeAny, R>(name: string, schema: S, fn: (input: z.output<S>) => Promise<R>): (payload: unknown) => Promise<Result<R>> {
+    return async (payload) => {
+      const correlationId=deps.newId().slice(0, 8);
+      const t0=Date.now();
+      try {
+        const parsed=schema.safeParse(payload ?? {});
+        if(!parsed.success) throw new ServiceError('VALIDATION', 'Some of the details sent were not valid.', fieldErrorsOf(parsed.error));
+        const data=await fn(parsed.data);
+        log.info(`[tidemark] ${name} ok`, { correlationId, ms: Date.now() - t0 });
+        return { ok: true, data, correlationId };
+      } catch(e) {
+        const error=toAppError(e instanceof ZodError ? new ServiceError('VALIDATION', 'Invalid data.', fieldErrorsOf(e)) : e, correlationId);
+        if(error.code==='INTERNAL') log.error(`[tidemark] ${name} failed`, { correlationId, ms: Date.now() - t0, error: e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e) });
+        else log.info(`[tidemark] ${name} ${error.code}`, { correlationId, message: error.message });
+        return { ok: false, error };
+      }
+    };
+  }
+
+  const handlers={
+    // Layer 0 smoke check, kept for the hello card.
+    hello: wrap('hello', z.object({ surface: z.string().optional() }).passthrough(), async (p): Promise<HelloResponse> => {
+      const prev=(await deps.repo.getMeta<number>('pings')) ?? 0;
+      await deps.repo.setMeta('pings', prev + 1);
+      return { message: greet(''), coreVersion, surface: p.surface ?? 'unknown', pingCount: (await deps.repo.getMeta<number>('pings')) ?? -1 };
+    }),
+    bootstrapDemo: wrap('bootstrapDemo', BootstrapDemoInput, (p) => svc.bootstrapDemo(deps, p)),
+    resetDemo: wrap('resetDemo', ResetDemoInput, () => svc.resetDemo(deps)),
+    getContainerLedger: wrap('getContainerLedger', LedgerInput, (p) => svc.getContainerLedger(deps, p)),
+    compare: wrap('compare', CompareInput, (p) => svc.compare(deps, p)),
+    getHeatmapInputs: wrap('getHeatmapInputs', HeatmapInputsInput, (p) => svc.getHeatmapInputs(deps, p)),
+    getExposure: wrap('getExposure', ExposureInput, (p) => svc.getExposure(deps, p)),
+    listEarlyWarnings: wrap('listEarlyWarnings', EarlyWarningsInput, (p) => svc.listEarlyWarnings(deps, p)),
+    upsertTerms: wrap('upsertTerms', UpsertTermsInput, (p) => svc.upsertTerms(deps, p)),
+    raiseDispute: wrap('raiseDispute', RaiseDisputeInput, (p) => svc.raiseDispute(deps, p)),
+    resolveDispute: wrap('resolveDispute', ResolveDisputeInput, (p) => svc.resolveDispute(deps, p)),
+    recordPayment: wrap('recordPayment', RecordPaymentInput, (p) => svc.recordPayment(deps, p)),
+    selfTest: wrap('selfTest', z.object({}).strict(), async (): Promise<SelfTestResponse> => {
+      if(!deps.selfTestRepo) throw new ServiceError('FORBIDDEN', 'Self-test is not available here.');
+      const repo=deps.selfTestRepo();
+      if(repo.namespace===deps.repo.namespace) throw new ServiceError('FORBIDDEN', 'Self-test must not run against live data.');
+      const results=await runContract(repo);
+      for(const c of (await deps.platformChecks?.()) ?? []) results.push({ name: `platform: ${c.name}`, ok: c.ok, ms: 0, ...(c.detail ? { error: c.detail } : {}) });
+      // Service smoke test on the same backend: full demo load and the main reads, timed.
+      const sctx: Ctx={ repo, now: deps.now, newId: deps.newId };
+      const step=async (name: string, fn: () => Promise<string | null>) => {
+        const t0=Date.now();
+        try {
+          const problem=await fn();
+          results.push({ name: `service: ${name}`, ok: problem===null, ms: Date.now() - t0, ...(problem ? { error: problem } : {}) });
+        } catch(e) {
+          results.push({ name: `service: ${name}`, ok: false, ms: Date.now() - t0, error: e instanceof Error ? e.message : String(e) });
+        }
+      };
+      let heroShipment='';
+      let heroContainer='';
+      await step('bootstrapDemo (full dataset)', async () => {
+        await repo.clearAll();
+        const b=await svc.bootstrapDemo(sctx, {});
+        heroShipment=b.heroShipmentId;
+        heroContainer=b.heroContainerId;
+        const n=b.counts.containers ?? 0;
+        return n>=80 ? null : `only ${n} containers`;
+      });
+      await step('bootstrapDemo again is idempotent', async () => {
+        const before=await repo.events.count();
+        await svc.bootstrapDemo(sctx, {});
+        const after=await repo.events.count();
+        return before===after ? null : `events ${before} → ${after}`;
+      });
+      await step('getContainerLedger (hero gap ₹58,500)', async () => {
+        const l=await svc.getContainerLedger(sctx, { shipmentId: heroShipment });
+        const g=l.containers.find((c) => c.container.id===heroContainer)?.gap.gapMinor;
+        return g===5_850_000 ? null : `hero gap ${g}`;
+      });
+      await step('getHeatmapInputs', async () => ((await svc.getHeatmapInputs(sctx, {})).customerTerms.id==='CT-BRT' ? null : 'wrong default terms'));
+      await step('getExposure', async () => ((await svc.getExposure(sctx, {})).exposure.totals.outstandingMinor>0 ? null : 'no float'));
+      await step('listEarlyWarnings (72h)', async () => ((await svc.listEarlyWarnings(sctx, { horizonDays: 3 })).warnings.length>0 ? null : 'no warnings'));
+      await repo.clearAll();
+      const failed=results.filter((r) => !r.ok).length;
+      log.info(`[tidemark] selfTest ${failed===0 ? 'PASSED' : 'FAILED'}`, { backend: repo.backend, passed: results.length - failed, failed });
+      return { backend: repo.backend, namespace: repo.namespace, passed: results.length - failed, failed, results };
+    }),
+  } satisfies Record<string, Handler>;
+  return handlers;
 }
 
 export type Handlers=ReturnType<typeof makeHandlers>;
+export type ResolverName=keyof Handlers;

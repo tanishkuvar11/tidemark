@@ -76,3 +76,30 @@
 **Fixed along the way:** three mistakes in my own new tests (-0 vs +0, a test customer that differed in two dimensions, a property using the global terms). No production code had to change for them.
 
 **Deferred to L4:** the "Fix the quote" search (pure core, built with the simulator UI).
+
+## 2026-11-29 — Layer 3 GREEN (persistence and resolvers)
+**Built**
+- `packages/contracts`: zod input schemas and response types for every resolver, the `Result` envelope and `AppError`.
+- `app/src/storage`: `Repository` (typed collections for 12 entities + meta + `openContainerIds` + `clearAll`), `MemoryRepository`, `SqlRepository` (injected client; Forge SQL client and migrations in `forgeSql.ts`), and a shared contract suite with no test framework (runs under Vitest and inside Forge).
+- `app/src/service`: bootstrapDemo (idempotent), resetDemo (needs `confirm: true`), getContainerLedger (by container, issue key or shipment), compare (with term overrides), getHeatmapInputs (defaults to the hero; observed dwell), getExposure (current quarter window), listEarlyWarnings, upsertTerms (field errors), raiseDispute (amounts from customer receipts; refuses free days and overlaps), resolveDispute (state machine with history), recordPayment.
+- `app/src/resolvers/handlers.ts`: one wrapper for validation, correlation ids, logging and friendly errors; `selfTest`.
+- Manifest: `sql` module, lifecycle `trigger`, `webtrigger` (self-test). App version 3.0.0 (major).
+- `scripts/selftest.mjs` (`npm run selftest`), `npm run deploy:dev` (guarded).
+
+**Gate L3**
+| Check | Result |
+|---|---|
+| typecheck | pass |
+| `npm test` | pass: 235 tests (core 190 + app 45) |
+| Contract suite on MemoryRepository | pass: 10/10 |
+| Contract suite on Forge SQL (self-test web trigger) | pass: 10/10 + migrations 13/13 |
+| Service smoke on Forge SQL | pass: bootstrap 1.9 s, re-bootstrap 1.3 s (idempotent), hero ledger 0.9 s with gap Rs 58,500, heatmap inputs 0.3 s, exposure 0.2 s, warnings 2.0 s |
+| `forge logs` | `selfTest PASSED {"backend":"forge-sql","passed":17,"failed":0}`; lifecycle trigger `migrations run` |
+| `forge lint` / `forge deploy` / `install --upgrade` | pass (major version approved) |
+| Harness Playwright | pass: 6/6 |
+| Tag `layer-3-green` | done |
+
+**Caught along the way**
+- The contract's failure-message helper crashed on `undefined` (`JSON.stringify(undefined)`). Caught by a test that feeds the suite a deliberately broken repository. Fixed.
+- The service smoke check read `containers[0]` instead of the hero container (lists are sorted by id). It failed both locally and in Forge, which confirms parity between backends. Fixed.
+- Forge deployed a build with a TypeScript error, so guarded deploys were added (D27).

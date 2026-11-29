@@ -15,9 +15,27 @@ modules:
       title: Tidemark
       icon: resource:simulator;icon.svg
       layout: native
+  sql:
+    - key: main
+      engine: mysql
+  trigger:
+    - key: tidemark-lifecycle
+      function: migrate
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  webtrigger:
+    - key: tidemark-selftest
+      function: selftest
+      response:
+        type: dynamic
   function:
     - key: resolver
       handler: index.handler
+    - key: migrate
+      handler: index.migrate
+    - key: selftest
+      handler: index.selfTestTrigger
 resources:
   - key: ledger
     path: static/build/ledger

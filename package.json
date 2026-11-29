@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "workspaces": [
     "packages/core",
+    "packages/contracts",
     "ui-shared",
     "app/static",
     "app",
@@ -15,7 +16,10 @@
     "test:coverage": "vitest run --coverage",
     "build:static": "npm run build -w @tidemark/static",
     "harness": "npm run dev -w @tidemark/harness",
-    "screens": "npm run screens -w @tidemark/harness"
+    "screens": "npm run screens -w @tidemark/harness",
+    "predeploy:check": "npm run typecheck && npm test && npm run build:static",
+    "deploy:dev": "npm run predeploy:check && cd app && forge deploy --non-interactive -e development",
+    "selftest": "node scripts/selftest.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

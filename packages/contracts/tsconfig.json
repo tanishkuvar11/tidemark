@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../../dist/contracts", "rootDir": "." },
+  "include": ["src"],
+  "references": [{ "path": "../core" }]
+}

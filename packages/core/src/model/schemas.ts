@@ -207,6 +207,10 @@ export const DisputeSchema=z.object({
   /** Customer-side amount of the disputed days, fixed when the dispute is raised. */
   amountMinor: MinorAmountSchema.optional(),
   raisedAt: ISOInstantSchema.optional(),
+  resolvedAt: ISOInstantSchema.optional(),
+  resolutionNote: z.string().optional(),
+  /** Status history, oldest first. */
+  history: z.array(z.object({ status: z.enum(['OPEN', 'UNDER_REVIEW', 'ACCEPTED', 'REJECTED']), at: ISOInstantSchema, note: z.string().optional() })).optional(),
 });
 export type Dispute=z.infer<typeof DisputeSchema>;
 

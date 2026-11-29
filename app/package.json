@@ -7,6 +7,9 @@
   "dependencies": {
     "@forge/kvs": "*",
     "@forge/resolver": "*",
-    "@tidemark/core": "*"
+    "@forge/sql": "*",
+    "@tidemark/contracts": "*",
+    "@tidemark/core": "*",
+    "zod": "^3.23.8"
   }
 }
