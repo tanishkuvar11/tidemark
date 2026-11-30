@@ -84,6 +84,13 @@ test.describe('customer portal', () => {
   });
 });
 
+test.describe('ops: exposure currencies', () => {
+  test('bug-007 a charge in another currency is listed, not added to the rupee totals', async ({ page }) => {
+    await page.goto('/?surface=project&tab=exposure&scenario=usdCharge');
+    await expect(page.getByTestId('exposure-notes')).toContainText(/1 charge in USD \(\$[\d,.]+ outstanding\) is not included: totals are in INR/);
+  });
+});
+
 test.describe('ops: ledger warnings', () => {
   test('bug-006 problems in the customer terms are shown, not only the line side', async ({ page }) => {
     await page.goto('/?surface=ledger&scenario=custNoTariff');

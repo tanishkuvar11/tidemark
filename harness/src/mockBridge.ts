@@ -55,6 +55,12 @@ const ready: Promise<string | undefined>=(async () => {
     if(brt) await jira.addUsersToOrganization(brt.organizationId, [CUSTOMER]);
   }
   const scenario=params.get('scenario');
+  if(scenario==='usdCharge') {
+    // One charge billed in USD: Exposure must keep it out of the rupee totals and say so (bug-007).
+    const c=(await repo.charges.list())[0];
+    if(c) await repo.charges.upsert([{ ...c, currency: 'USD' }]);
+    for(const p of (await repo.payments.list()).filter((x) => x.chargeRef===c?.id)) await repo.payments.upsert([{ ...p, currency: 'USD' }]);
+  }
   if(scenario==='custNoTariff') {
     // Customer terms that only price 20GP: every 40HC customer day is unpriced (a data problem).
     const ct=await repo.terms.get('CT-BRT');

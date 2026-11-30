@@ -66,11 +66,22 @@ describe('exposure (hand-calculated)', () => {
     expect(ex2.byCharge[0]).toMatchObject({ billedMinor: 0, collectedMinor: 4_000_000, disputedMinor: 0, dueDate: null });
   });
 
-  it('notes mixed currencies and unknown customers', () => {
-    const ex3=exposure({ ...base, customers: [], charges: [charge, { ...charge, id: 'C2', currency: 'USD' }] });
-    expect(ex3.currency).toBeNull();
-    expect(ex3.notes[0]).toMatch(/several currencies/);
+  // bug-007: mixed currencies used to be added together (INR paise + USD cents) with currency null,
+  // which the UI then labelled as rupees. Totals are now in one reporting currency; the rest is listed.
+  it('bug-007 keeps totals in one currency and lists charges in other currencies separately', () => {
+    const usd={ ...charge, id: 'C2', currency: 'USD', lineAmountMinor: 50_000, customerAmountMinor: 40_000 };
+    const usdPay: Payment={ id: 'P9', chargeRef: 'C2', party: 'LINE', amountMinor: 50_000, currency: 'USD', paidAt: `2026-11-01T12:00:00${IST}` };
+    const inrOnly=exposure(base);
+    const ex3=exposure({ ...base, customers: [], charges: [charge, usd], payments: [...payments, usdPay] });
+    expect(ex3.currency).toBe('INR'); // the currency most charges use (tie: alphabetical)
+    expect(ex3.totals).toEqual(inrOnly.totals);
+    expect(ex3.byCharge.map((x) => x.chargeId)).toEqual(['C1']);
+    expect(ex3.excluded).toEqual([{ currency: 'USD', charges: 1, outstandingMinor: 50_000 }]);
+    expect(ex3.notes.join(' ')).toMatch(/1 charge in USD \(\$500 outstanding\) is not included/);
     expect(ex3.byCustomer[0]?.customerName).toBe('CU-A');
+    // An explicit reporting currency wins.
+    const inUsd=exposure({ ...base, charges: [charge, usd], payments: [...payments, usdPay], reportingCurrency: 'USD' });
+    expect([inUsd.currency, inUsd.totals.outstandingMinor, inUsd.excluded[0]?.currency]).toEqual(['USD', 50_000, 'INR']);
   });
 
   it('buckets ages', () => {

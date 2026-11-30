@@ -1,4 +1,5 @@
 import { addDays, daysBetween, localDate } from '../calendar/time';
+import { formatMoney } from '../model/money';
 import type { ContainerCharge, Customer, Dispute, Payment } from '../model/schemas';
 
 export const AGING_BUCKETS=[
@@ -23,6 +24,8 @@ export interface ExposureInput {
   /** Optional window for "financing cost this quarter". Dates inclusive, YYYY-MM-DD. */
   window?: { from: string; to: string };
   projectionDays?: number;
+  /** Totals are in one currency: this one, or by default the currency most charges use. */
+  reportingCurrency?: string;
 }
 
 export interface ChargeExposure {
@@ -74,7 +77,10 @@ export interface ProjectionPoint {
 
 export interface Exposure {
   asOf: string;
+  /** The reporting currency of every total (null only when there are no charges). */
   currency: string | null;
+  /** Charges in other currencies: left out of every total, never added to it (bug-007). */
+  excluded: { currency: string; charges: number; outstandingMinor: number }[];
   byCustomer: CustomerExposure[];
   byCharge: ChargeExposure[];
   totals: Totals;
@@ -143,8 +149,6 @@ export function exposure(input: ExposureInput): Exposure {
   const asOfDate=localDate(input.asOf, zone);
   const asOfMs=Date.parse(input.asOf);
   const notes: string[]=[];
-  const currencies=new Set(input.charges.map((c) => c.currency));
-  if(currencies.size>1) notes.push(`Charges are in several currencies (${[...currencies].join(', ')}); totals add them as-is. Convert before aggregating.`);
   const customersById=new Map(input.customers.map((c) => [c.id, c]));
   const paymentsByCharge=new Map<string, Payment[]>();
   for(const p of input.payments) {
@@ -154,9 +158,27 @@ export function exposure(input: ExposureInput): Exposure {
     paymentsByCharge.set(p.chargeRef, list);
   }
 
+  // One reporting currency: amounts in different currencies are never added together (bug-007).
+  const counts=new Map<string, number>();
+  for(const c of input.charges) counts.set(c.currency, (counts.get(c.currency) ?? 0) + 1);
+  const reporting=input.reportingCurrency ?? [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0]<b[0] ? -1 : 1))[0]?.[0] ?? null;
+  const charges=input.charges.filter((c) => c.currency===reporting);
+  const excludedBy=new Map<string, { currency: string; charges: number; outstandingMinor: number }>();
+  for(const c of input.charges) {
+    if(c.currency===reporting) continue;
+    const pays=paymentsByCharge.get(c.id) ?? [];
+    const out=Math.max(0, pays.filter((p) => p.party==='LINE').reduce((s, p) => s + p.amountMinor, 0) - pays.filter((p) => p.party==='CUSTOMER').reduce((s, p) => s + p.amountMinor, 0));
+    const e=excludedBy.get(c.currency) ?? { currency: c.currency, charges: 0, outstandingMinor: 0 };
+    e.charges+=1;
+    e.outstandingMinor+=out;
+    excludedBy.set(c.currency, e);
+  }
+  const excluded=[...excludedBy.values()].sort((a, b) => (a.currency<b.currency ? -1 : 1));
+  for(const e of excluded) notes.push(`${e.charges} charge${e.charges===1 ? '' : 's'} in ${e.currency} (${formatMoney(e.outstandingMinor, e.currency)} outstanding) ${e.charges===1 ? 'is' : 'are'} not included: totals are in ${reporting}. Convert ${e.charges===1 ? 'it' : 'them'} to include ${e.charges===1 ? 'it' : 'them'}.`);
+
   const byCharge: ChargeExposure[]=[];
   const floatSegments=new Map<string, { from: string; to: string; floatMinor: number }[]>();
-  for(const c of input.charges) {
+  for(const c of charges) {
     const pays=(paymentsByCharge.get(c.id) ?? []).slice().sort((a, b) => Date.parse(a.paidAt) - Date.parse(b.paidAt));
     const paidToLine=pays.filter((p) => p.party==='LINE').reduce((s, p) => s + p.amountMinor, 0);
     const collected=pays.filter((p) => p.party==='CUSTOMER').reduce((s, p) => s + p.amountMinor, 0);
@@ -218,7 +240,7 @@ export function exposure(input: ExposureInput): Exposure {
   // Projection: customers pay the undisputed billed balance on the due date; disputed amounts stay out.
   const horizon=input.projectionDays ?? 90;
   const projection: ProjectionPoint[]=[];
-  const chargeById=new Map(input.charges.map((c) => [c.id, c]));
+  const chargeById=new Map(charges.map((c) => [c.id, c]));
   const floatOn=(date: string) =>
     byCharge.reduce((sum, ce) => {
       const c=chargeById.get(ce.chargeId) as ContainerCharge;
@@ -236,5 +258,5 @@ export function exposure(input: ExposureInput): Exposure {
     unitDays+=BigInt(f);
   }
 
-  return { asOf: input.asOf, currency: currencies.size===1 ? ([...currencies][0] as string) : null, byCustomer, byCharge, totals, projection, notes };
+  return { asOf: input.asOf, currency: reporting, excluded, byCustomer, byCharge, totals, projection, notes };
 }

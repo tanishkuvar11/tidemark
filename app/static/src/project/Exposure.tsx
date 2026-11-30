@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { EarlyWarningsResponse, ExposureResponse } from '@tidemark/contracts';
 import { AgingBars } from '../shared/charts';
 import { openIssue } from '../shared/nav';
-import { Button, dateLabel, EmptyState, ErrorBlock, LoadingBlock, Lozenge, Money, money, useResolver } from '../shared/ui';
+import { Button, dateLabel, EmptyState, ErrorBlock, LoadingBlock, Lozenge, Message, Money, money, useResolver } from '../shared/ui';
 
 type Drill='float' | 'financing' | 'disputed' | 'risk';
 
@@ -61,6 +61,13 @@ function ExposureBody(props: {
   const q=`${dateLabel(props.window.from)} – ${dateLabel(props.window.to)}`;
   return (
     <div className="tm-stack" data-testid="exposure">
+      {e.notes.length>0 && (
+        <Message tone="warning" title="Read these numbers with care" testId="exposure-notes">
+          {e.notes.map((n) => (
+            <span key={n}>{n}</span>
+          ))}
+        </Message>
+      )}
       <section className="tm-kpis" aria-label="Key figures">
         {kpi('float', 'Float: paid to lines, not yet recovered', money(e.totals.outstandingMinor, cur), `${e.byCharge.filter((c) => c.outstandingMinor>0).length} containers`)}
         {kpi('financing', 'Financing cost this quarter', money(e.totals.financingCostInWindowMinor, cur), `${q} · 12% p.a.`)}
