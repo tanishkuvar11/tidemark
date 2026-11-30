@@ -55,7 +55,10 @@ export type WarningCode=
   | 'NO_TARIFF_FOR_CONTAINER_TYPE'
   | 'NO_TIER_FOR_DAY'
   | 'AT_ACTUALS_TERMS'
-  | 'TRUNCATED';
+  | 'TRUNCATED'
+  | 'INVALID_AS_OF'
+  | 'INVALID_TIME_ZONE'
+  | 'INVALID_RULE';
 
 export interface LedgerWarning {
   code: WarningCode;

@@ -54,6 +54,38 @@ function cleanEvents(containerId: string, events: readonly ContainerEvent[], asO
   return { events: keep.map((k) => k.e), warnings };
 }
 
+const ENUMS={
+  dayCounting: ['CALENDAR', 'WORKING'],
+  firstDayConvention: ['START_DAY_COUNTS', 'NEXT_DAY_COUNTS'],
+  partialDay: ['FULL_DAY', 'PRORATE_HOURS'],
+  tierNumbering: ['ABSOLUTE', 'AFTER_FREE_TIME'],
+} as const;
+
+const nonNegInt=(n: unknown, max=Number.MAX_SAFE_INTEGER) => typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=max;
+
+/**
+ * Why a rule cannot be calculated, or null. Terms normally pass TermsSchema first, but the engine is
+ * also fed unvalidated data (storage, the simulator's editor), and must never throw or return NaN.
+ */
+export function ruleProblem(rule: ChargeRule): string | null {
+  if(!nonNegInt(rule.freeDays, 3660)) return `free days must be a whole number from 0 to 3660 (got ${String(rule.freeDays)})`;
+  for(const [field, allowed] of Object.entries(ENUMS)) {
+    const v=(rule as unknown as Record<string, unknown>)[field];
+    if(!(allowed as readonly unknown[]).includes(v)) return `${field} must be one of ${allowed.join(', ')} (got ${JSON.stringify(v)})`;
+  }
+  if(!Array.isArray(rule.weeklyOffDays) || !rule.weeklyOffDays.every((d) => nonNegInt(d, 6))) return 'weekly off days must be weekday numbers 0 (Sunday) to 6';
+  for(const [type, tiers] of Object.entries(rule.tiersByContainerType ?? {})) {
+    if(!Array.isArray(tiers)) return `the ${type} tiers are not a list`;
+    for(const t of tiers) {
+      if(!nonNegInt(t.fromDay) || t.fromDay<1) return `a ${type} tier starts on day ${String(t.fromDay)}; tiers start on day 1 or later`;
+      if(t.toDay!==null && (!nonNegInt(t.toDay) || t.toDay<t.fromDay)) return `a ${type} tier ends on day ${String(t.toDay)}, before it starts`;
+      // Cap: 1e11 minor units a day x 3660 days x 3 rules stays below Number.MAX_SAFE_INTEGER (9.0e15).
+      if(!nonNegInt(t.ratePerDayMinor, 1e11)) return `a ${type} rate must be a whole, non-negative amount in minor units (got ${String(t.ratePerDayMinor)})`;
+    }
+  }
+  return null;
+}
+
 function calculateRule(input: CalculateInput, rule: ChargeRule, events: readonly ContainerEvent[], warnings: LedgerWarning[]): Charge {
   const { terms, container, port }=input;
   const ref=ruleRef(terms, rule);
@@ -70,6 +102,11 @@ function calculateRule(input: CalculateInput, rule: ChargeRule, events: readonly
     days: [],
   };
   const label=scopeLabel(rule.scope);
+  const problem=ruleProblem(rule);
+  if(problem) {
+    warnings.push({ code: 'INVALID_RULE', severity: 'warn', scope: rule.scope, message: `The ${label} rule in ${terms.name} cannot be calculated: ${problem}.` });
+    return charge;
+  }
 
   const starts=events.filter((e) => e.kind===rule.startEvent);
   const ends=events.filter((e) => e.kind===rule.endEvent);
@@ -202,17 +239,23 @@ function calculateRule(input: CalculateInput, rule: ChargeRule, events: readonly
 
 /**
  * Calculates every charge in the Terms for one container. Pure and deterministic: no clock reads,
- * no I/O, and bad event data produces warnings plus a best-effort ledger instead of an exception.
- * Throws only for programmer errors (an invalid asOf or time zone).
+ * no I/O, and never throws: bad data (events, rules, the clock, the port's time zone) produces
+ * warnings plus a best-effort ledger, never NaN or a negative amount (bug-004).
  */
 export function calculate(input: CalculateInput): Ledger {
   const { container, terms, port }=input;
-  const asOf=tryParseInstant(input.asOf);
-  if(!asOf) throw new RangeError(`asOf must be an ISO instant with an offset, got "${input.asOf}"`);
-  if(!isValidZone(port.timeZone)) throw new RangeError(`Port ${port.code} has an unknown time zone "${port.timeZone}"`);
+  const asOf=typeof input.asOf==='string' ? tryParseInstant(input.asOf) : null;
+  const zoneOk=typeof port.timeZone==='string' && port.timeZone!=='' && isValidZone(port.timeZone);
+  const rules=Array.isArray(terms.rules) ? terms.rules : [];
+  const currency=rules[0]?.currency ?? terms.fx?.billingCurrency ?? 'XXX';
+  if(!asOf || !zoneOk) {
+    const warning: LedgerWarning=!asOf
+      ? { code: 'INVALID_AS_OF', severity: 'warn', message: `The as-of time must be an ISO instant with an offset (got "${String(input.asOf)}"), so nothing was calculated.` }
+      : { code: 'INVALID_TIME_ZONE', severity: 'warn', message: `Port ${port.code} has an unknown time zone "${String(port.timeZone)}", so days cannot be counted.` };
+    return { containerId: container.id, containerType: container.type, termsId: terms.id, termsName: terms.name, party: terms.party, portCode: port.code, asOf: String(input.asOf), currency, charges: [], totalMinor: 0, warnings: [warning], confidence: 'PARTIAL' };
+  }
 
   const { events, warnings }=cleanEvents(container.id, input.events, asOf.toMillis());
-  const currency=terms.rules[0]?.currency ?? terms.fx?.billingCurrency ?? 'XXX';
   const ledger: Ledger={
     containerId: container.id,
     containerType: container.type,
@@ -235,7 +278,7 @@ export function calculate(input: CalculateInput): Ledger {
   if(terms.mode==='AT_ACTUALS') {
     warnings.push({ code: 'AT_ACTUALS_TERMS', severity: 'info', message: `${terms.name} bills at actuals: the customer is charged exactly what the line charges.` });
   } else {
-    for(const rule of terms.rules) {
+    for(const rule of rules) {
       const charge=calculateRule(input, rule, events, warnings);
       ledger.charges.push(charge);
       ledger.totalMinor+=charge.totalMinor;

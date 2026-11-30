@@ -72,7 +72,8 @@ export const TariffTierSchema=z
   .object({
     fromDay: z.number().int().min(1),
     toDay: z.number().int().min(1).nullable(),
-    ratePerDayMinor: MinorAmountSchema.refine((n) => n>=0, 'Rates cannot be negative'),
+    // Same cap as the engine (bug-004): keeps any ledger total an exact integer.
+    ratePerDayMinor: MinorAmountSchema.refine((n) => n>=0, 'Rates cannot be negative').refine((n) => n<=1e11, 'Rate too large (at most 1,000,000,000.00 a day)'),
   })
   .refine((t) => t.toDay===null || t.toDay>=t.fromDay, { message: 'toDay must be ≥ fromDay', path: ['toDay'] });
 export type TariffTier=z.infer<typeof TariffTierSchema>;

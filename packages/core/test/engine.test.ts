@@ -128,9 +128,63 @@ describe('calculate: data problems become warnings, not exceptions', () => {
     expect(l.warnings.map((w) => w.code)).toContain('TERMS_NOT_VALID_ON_DATE');
   });
 
-  it('throws only for programmer errors', () => {
-    expect(() => calculate({ container: CONTAINER, terms: mkTerms(), port: PORT, asOf: 'now', events: [] })).toThrow(RangeError);
-    expect(() => calculate({ container: CONTAINER, terms: mkTerms(), port: { ...PORT, timeZone: 'Bad/Zone' }, asOf: ASOF, events: [] })).toThrow(RangeError);
+  // bug-004: calculate used to throw RangeError for these ("programmer errors"). The spec requires the
+  // engine to return warnings and never throw: a port's zone and the clock come from data and callers.
+  it('bug-004 never throws: an invalid asOf or time zone gives an empty ledger with a warning', () => {
+    const events=[ev('a', 'DISCHARGED', '2026-12-01T10:00:00+05:30')];
+    for(const [asOf, zone, code] of [['now', 'Asia/Kolkata', 'INVALID_AS_OF'], ['', 'Asia/Kolkata', 'INVALID_AS_OF'], ['2026-13-45T00:00:00Z', 'Asia/Kolkata', 'INVALID_AS_OF'], [ASOF, 'Bad/Zone', 'INVALID_TIME_ZONE'], [ASOF, '', 'INVALID_TIME_ZONE']] as const) {
+      const l=calculate({ container: CONTAINER, terms: mkTerms(), port: { ...PORT, timeZone: zone }, asOf, events });
+      expect(l.warnings.map((w) => w.code), `${asOf} ${zone}`).toContain(code);
+      expect([l.totalMinor, l.charges.length, l.confidence]).toEqual([0, 0, 'PARTIAL']);
+    }
+  });
+
+  it('bug-004 never returns NaN, undefined or a negative charge for unvalidated bad rules', () => {
+    const events=[ev('a', 'DISCHARGED', '2026-12-01T10:00:00+05:30'), ev('b', 'GATE_OUT_FULL', '2026-12-20T10:00:00+05:30'), ev('c', 'GATE_IN_EMPTY', 'not-a-date')];
+    const good=mkTerms().rules[0]!;
+    const bad: Record<string, unknown>[]=[
+      { freeDays: Number.NaN },
+      { freeDays: -3 },
+      { freeDays: Number.POSITIVE_INFINITY },
+      { freeDays: 2.5 },
+      { tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: Number.NaN }] } },
+      { tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: -500 }] } },
+      { tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: 1e300 }] } },
+      { tiersByContainerType: { '40HC': [{ fromDay: Number.NaN, toDay: null, ratePerDayMinor: 100 }] } },
+      { dayCounting: 'SOMETIMES' },
+      { partialDay: '' },
+      { firstDayConvention: 'YESTERDAY' },
+      { tierNumbering: 'RANDOM' },
+      { weeklyOffDays: [9] },
+    ];
+    for(const over of bad) {
+      const terms={ ...mkTerms(), rules: [{ ...good, ...over }] } as unknown as Terms;
+      let l: ReturnType<typeof calculate> | undefined;
+      expect(() => {
+        l=calculate({ container: CONTAINER, terms, port: PORT, asOf: ASOF, events });
+      }, JSON.stringify(over)).not.toThrow();
+      expect(l!.warnings.map((w) => w.code), JSON.stringify(over)).toContain('INVALID_RULE');
+      expect(Number.isSafeInteger(l!.totalMinor) && l!.totalMinor>=0, JSON.stringify(over)).toBe(true);
+      for(const c of l!.charges) {
+        expect(Number.isSafeInteger(c.totalMinor) && c.totalMinor>=0).toBe(true);
+        for(const d of c.days) expect(Number.isSafeInteger(d.amountMinor) && d.amountMinor>=0).toBe(true);
+      }
+    }
+    // Largest allowed rate, longest counted stay, three rules: the total stays an exact integer.
+    // 1e11 x 3660 days x 3 rules = 1.098e15 < Number.MAX_SAFE_INTEGER (9.007e15).
+    const huge={ ...good, freeDays: 0, tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: 1e11 }] } };
+    const maxTerms={ ...mkTerms(), rules: [huge, { ...huge, scope: 'DETENTION', startEvent: 'GATE_OUT_FULL', endEvent: 'GATE_IN_EMPTY' }, { ...huge, scope: 'COMBINED', startEvent: 'DISCHARGED', endEvent: 'GATE_IN_EMPTY' }] } as unknown as Terms;
+    const long=[ev('a', 'DISCHARGED', '2020-01-01T10:00:00+05:30'), ev('b', 'GATE_OUT_FULL', '2025-01-01T10:00:00+05:30')];
+    const max=calculate({ container: CONTAINER, terms: maxTerms, port: PORT, asOf: '2035-01-01T00:00:00+05:30', events: long });
+    expect(Number.isSafeInteger(max.totalMinor)).toBe(true);
+    expect(max.totalMinor).toBe(max.charges.reduce((s, c) => s + c.days.reduce((a, d) => a + d.amountMinor, 0), 0));
+    expect(max.warnings.map((w) => w.code)).toContain('TRUNCATED');
+    // The schema enforces the same cap, so the editor and imports reject it up front.
+    expect(TermsSchema.safeParse({ ...mkTerms(), rules: [{ ...good, tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: 1e11 + 1 }] } }] }).success).toBe(false);
+    // The valid rule alongside a bad one is still calculated.
+    const mixed={ ...mkTerms(), rules: [{ ...good, freeDays: Number.NaN, scope: 'DETENTION' }, good] } as unknown as Terms;
+    const l=calculate({ container: CONTAINER, terms: mixed, port: PORT, asOf: ASOF, events });
+    expect(l.charges.find((c) => c.scope==='DEMURRAGE')?.totalMinor).toBeGreaterThan(0);
   });
 
   it('orders same-instant events by id deterministically', () => {
