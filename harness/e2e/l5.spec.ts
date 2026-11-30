@@ -84,6 +84,15 @@ test.describe('customer portal', () => {
   });
 });
 
+test.describe('ops: ledger warnings', () => {
+  test('bug-006 problems in the customer terms are shown, not only the line side', async ({ page }) => {
+    await page.goto('/?surface=ledger&scenario=custNoTariff');
+    await expect(page.getByTestId('ledger')).toBeVisible();
+    await expect(page.getByTestId('ledger-warnings')).toContainText('no demurrage tariff for 40HC');
+    await expect(page.getByTestId('ledger-warnings')).toContainText('Customer terms');
+  });
+});
+
 test.describe('ops: billing and disputes', () => {
   test('billing snapshot card and history with a verified chain and a day-level diff', async ({ page }) => {
     await page.goto('/?surface=ledger&scenario=billed');

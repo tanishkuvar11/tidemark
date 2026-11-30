@@ -186,11 +186,23 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
         </div>
         <DayStrips dates={strips.dates} rows={strips.rows} activeDate={active?.date} selected={selected} onDay={onDay} testId="strips" />
         <StripLegend />
-        {cmp.gap.lineLedger.warnings.filter((w) => w.severity==='warn').map((w, i) => (
-          <Message key={i} tone="warning">
-            {w.message}
-          </Message>
-        ))}
+        {(() => {
+          // Both sides (bug-006): a problem in the customer's terms changes the gap just as much.
+          const list=[
+            ...cmp.gap.lineLedger.warnings.filter((w) => w.severity==='warn').map((w) => ({ side: 'Line terms', text: w.message })),
+            ...cmp.gap.customerLedger.warnings.filter((w) => w.severity==='warn').map((w) => ({ side: 'Customer terms', text: w.message })),
+            ...cmp.gap.warnings.map((w) => ({ side: 'Comparison', text: w.message })),
+          ].filter((w, i, all) => all.findIndex((x) => x.text===w.text)===i);
+          return list.length>0 ? (
+            <Message tone="warning" title="Data problems on this container" testId="ledger-warnings">
+              {list.map((w, i) => (
+                <span key={i}>
+                  <strong>{w.side}:</strong> {w.text}
+                </span>
+              ))}
+            </Message>
+          ) : null;
+        })()}
       </section>
 
       <section className="tm-card tm-stack">

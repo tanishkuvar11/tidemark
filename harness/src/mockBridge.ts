@@ -7,7 +7,7 @@
 //   issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup,
 //   portal=off (leave the customer portal unconnected), as=<accountId> (portal user; default a Brightmart
 //   customer), request=<key> (portal request page context),
-//   scenario=billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
+//   scenario=custNoTariff (customer terms lack a 40HC tariff) | billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
 //   review) | rejected (a portal dispute, rejected with the receipts).
 import { makeHandlers, PORTAL_HANDLER_NAMES } from '../../app/src/resolvers/handlers';
 import { createMemoryRepository } from '../../app/src/storage/memory';
@@ -55,6 +55,11 @@ const ready: Promise<string | undefined>=(async () => {
     if(brt) await jira.addUsersToOrganization(brt.organizationId, [CUSTOMER]);
   }
   const scenario=params.get('scenario');
+  if(scenario==='custNoTariff') {
+    // Customer terms that only price 20GP: every 40HC customer day is unpriced (a data problem).
+    const ct=await repo.terms.get('CT-BRT');
+    if(ct) await data(handlers.upsertTerms!({ terms: { ...ct, rules: ct.rules.map((r) => ({ ...r, tiersByContainerType: { '20GP': r.tiersByContainerType['40HC'] ?? [] } })) } }, ctx));
+  }
   if(scenario==='billed') {
     await data(handlers.freezeSnapshot!({ shipmentId: boot.heroShipmentId, reason: 'Invoice INV-2026-1188' }, ctx));
     const evs=await repo.events.list({ container_id: boot.heroContainerId });
