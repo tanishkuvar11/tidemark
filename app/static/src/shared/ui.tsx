@@ -6,24 +6,42 @@ import { call, ResolverError } from './api';
 
 export type Load<T>={ kind: 'loading' } | { kind: 'error'; message: string; code?: string } | { kind: 'ok'; data: T };
 
-/** Calls a resolver and tracks loading/error/data. `key` changes trigger a reload. */
+/**
+ * Calls a resolver and tracks loading/error/data. `key` changes trigger a fresh load. `reload()` of the
+ * same query keeps showing the current data while it refreshes (`refreshing`), so the page does not
+ * collapse to a placeholder and jump to the top (Jira and the portal resize the iframe to its content).
+ */
 export function useResolver<T>(name: string, payload: Record<string, unknown> | null, key: string=JSON.stringify(payload)) {
   const [state, setState]=useState<Load<T>>({ kind: 'loading' });
+  const [refreshing, setRefreshing]=useState(false);
   const [nonce, setNonce]=useState(0);
+  const shown=useRef<{ query: string; ok: boolean }>({ query: '', ok: false });
   useEffect(() => {
     if(payload===null) return;
     let live=true;
-    setState({ kind: 'loading' });
+    const query=`${name}|${key}`;
+    const keepData=shown.current.ok && shown.current.query===query;
+    if(keepData) setRefreshing(true);
+    else setState({ kind: 'loading' });
     call<T>(name, payload)
-      .then((data) => live && setState({ kind: 'ok', data }))
-      .catch((e: unknown) => live && setState({ kind: 'error', message: e instanceof Error ? e.message : String(e), ...(e instanceof ResolverError ? { code: e.error.code } : {}) }));
+      .then((data) => {
+        if(!live) return;
+        shown.current={ query, ok: true };
+        setState({ kind: 'ok', data });
+      })
+      .catch((e: unknown) => {
+        if(!live) return;
+        shown.current={ query, ok: false };
+        setState({ kind: 'error', message: e instanceof Error ? e.message : String(e), ...(e instanceof ResolverError ? { code: e.error.code } : {}) });
+      })
+      .finally(() => live && setRefreshing(false));
     return () => {
       live=false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, key, nonce]);
   const reload=useCallback(() => setNonce((n) => n + 1), []);
-  return { state, reload, setState };
+  return { state, reload, setState, refreshing };
 }
 
 // ---------- money ----------

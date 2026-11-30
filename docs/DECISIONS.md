@@ -170,3 +170,6 @@ A `scheduledTrigger` (interval `day`, function timeout 300 s) runs `runEarlyWarn
 
 ## D41. Disputes need an invoiced charge
 Running containers have no `ContainerCharge` yet. A portal dispute on such a container is refused with "still running; you can dispute once invoiced", and the portal response lists `disputableContainerIds` so the UI says so up front.
+
+## D42. Refresh in place
+`useResolver().reload()` keeps showing the current data while the same query refreshes (`refreshing` flag); only a first load or a different query shows a placeholder. Jira and the portal size the iframe to its content, so a placeholder collapses the page and jumps it to the top. The portal statement also keeps the row order of its first load, because re-sorting after a refresh made the browser's scroll anchoring move the page.

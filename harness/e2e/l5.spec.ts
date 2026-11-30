@@ -54,8 +54,14 @@ test.describe('customer portal', () => {
     await charged.nth(1).click();
     await page.getByTestId('portal-reason').fill('The empty depot was closed for stocktaking on these days.');
     await shot(page, 'portal-dispute-select');
+    await page.getByTestId('portal-dispute-submit').scrollIntoViewIfNeeded();
+    const before=await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(200);
     await page.getByTestId('portal-dispute-submit').click();
     await expect(page.getByText('Dispute raised as request TDMS-1. We will reply there.')).toBeVisible();
+    // The statement refreshes in place: no loading placeholder, so the page does not jump to the top.
+    await expect(page.getByTestId('portal-disputes')).toContainText('TDMS-1');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 150);
     await expect(page.getByTestId('portal-disputes')).toContainText('Open');
   });
 

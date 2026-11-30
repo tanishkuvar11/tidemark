@@ -1,7 +1,7 @@
 // Customer portal (JSM). One bundle for two modules: the portal subheader (statement of the customer's
 // shipments) and the request detail panel (the shipment a dispute request is about). Everything comes
 // from the portal resolvers, which only ever return the customer's own, customer-side numbers.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { view } from '@forge/bridge';
 import { DISPUTE_LABEL, type CustomerContainerView, type CustomerDay, type Dispute } from '@tidemark/core';
 import type { PortalContextResponse, PortalDispute, PortalDisputeResponse, PortalLedgerResponse, PortalShipmentsResponse } from '@tidemark/contracts';
@@ -37,9 +37,13 @@ function Shipments() {
   const { state, reload }=useResolver<PortalShipmentsResponse>('portalShipments', {});
   const [open, setOpen]=useState<string | null>(null);
   const [allReminders, setAllReminders]=useState(false);
+  // Rows keep the order of the first load: re-sorting after a refresh (e.g. a new dispute moves a
+  // shipment up) would shift the page under the reader and the browser's scroll anchoring jumps.
+  const order=useRef(new Map<string, number>());
   if(state.kind==='loading') return <LoadingBlock label="Loading your shipments" />;
   if(state.kind==='error') return <ErrorBlock message={state.message} onRetry={reload} />;
-  const d=state.data;
+  for(const s of state.data.shipments) if(!order.current.has(s.shipmentId)) order.current.set(s.shipmentId, order.current.size);
+  const d={ ...state.data, shipments: [...state.data.shipments].sort((a, b) => (order.current.get(a.shipmentId) ?? 0) - (order.current.get(b.shipmentId) ?? 0)) };
   const reminders=d.shipments.flatMap((s) => s.reminders.map((r) => ({ bl: s.blNumber, r })));
   return (
     <div className="tm-stack" data-testid="statement">

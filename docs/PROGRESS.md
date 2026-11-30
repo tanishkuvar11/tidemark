@@ -126,22 +126,27 @@
 - After the timed-out first load, Setup hid the load button, so nothing could finish linking. Setup now offers "Finish linking Jira issues" when shipments are unlinked; it reuses issues already in Jira.
 - The ledger failed with "Do not know how to serialize a BigInt": exact Shapley fractions were bigint. They now cross the boundary as decimal strings (D35). The harness and a unit test now check JSON round-trips.
 
-## 2026-11-29 — Layer 5 (built and tested locally; waiting on the scope upgrade and a service space)
+## 2026-11-29/30 — Layer 5 (GREEN)
 **Built**
 - Core `billing/`: SHA-256 + canonical JSON, versioned hash-chained billing snapshots with verify and day diffs (D37), `customerView` allow-list projection, dispute state machine with receipt-based replies, warning digests with stable ids; Exposure credits accepted disputes; `instantFromLocal` for gate-log times.
 - App: billing service (freeze on "ready to bill", history, `recordEvent` re-freezes), portal service (caller's customer from JSM organizations, every shipment authorized, customer views only; disputes raised as JSM requests as the customer), portal setup (organization per customer), `runEarlyWarnings` + daily `scheduledTrigger` (D40); separate portal Forge function and ops handlers that refuse portal accounts (D38).
 - UI: JSM portal statement + request page, issue-panel billing card/history, dispute decisions, event correction, Setup cards for the portal and the warnings.
 - Test isolation fix: timing budget in its own process (D36).
 
-**Gate L5 so far**
+**Gate L5**
 | Check | Result |
 |---|---|
 | Unit tests: snapshotting, hashing, state machine | pass (core billing 23 tests; SHA-256 against FIPS vectors and node:crypto) |
 | Permission test: customer view never has line costs | pass (line-independence, no line-only field, no line total in any portal response, ops handlers refuse portal accounts) |
 | Trigger test with fixed asOf | pass (one comment per shipment, property recorded, rerun posts nothing, dry run writes nothing, customer reminder on open request) |
 | typecheck / unit tests | pass: 305 + perf |
-| Harness Playwright | pass: 32/32 (10 new for L5); screenshots in `docs/screens/L5/` |
+| Harness Playwright | pass: 32/32 (10 new for L5, incl. no scroll jump after a portal dispute); screenshots in `docs/screens/L5/` |
 | `forge lint` | pass (major version approval for the scope change) |
-| Deploy + install upgrade (new JSM scopes) | waiting for the owner's OK |
-| Service space + portal connected | waiting (HUMAN_TODO 7) |
-| REST verification of a dispute request end to end | waiting |
+| Deploy + install upgrade (new JSM scopes) | done with the owner's OK: v5, install up to date; live self-test 17/17, migrations 14/14 |
+| Service space + portal connected | done: TCS space, 4 organizations attached (REST), owner in Brightmart Retail's |
+| REST verification of a dispute request end to end | pass: TCS-1 raised from the real portal by the owner as reporter; description has only customer-side facts (leak check clean); TDM-1 got `dd-disputed` and the internal note |
+
+**Live fixes found in the portal**
+- The statement did not render: on the modern help center the portal home is a `help_center` page; added it to `pages`.
+- After raising a dispute the page jumped to the top: reloads swapped the content for a placeholder, and the refreshed list re-sorted, so scroll anchoring followed the moved rows. Reloads now refresh in place and rows keep their first order (D42).
+- No em dashes in user-visible text (owner's request).
