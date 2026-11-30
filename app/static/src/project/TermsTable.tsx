@@ -134,7 +134,8 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
                               value={t.ratePerDayMinor / 100}
                               aria-label={`${side} ${SCOPE_LABEL[s]} rate ${range}`}
                               onChange={(e) => {
-                                const rate=Math.max(0, Math.round((Number(e.target.value) || 0) * 100));
+                                // Same cap as the engine and schema (1e11 minor units): bigger rates would be skipped (bug-005).
+                                const rate=Math.min(1e11, Math.max(0, Math.round((Number(e.target.value) || 0) * 100)));
                                 set(side, s, { ...r, tiersByContainerType: { ...r.tiersByContainerType, [type]: tiers.map((x, k) => (k===ti ? { ...x, ratePerDayMinor: rate } : x)) } });
                               }}
                               data-testid={id(side, s, `rate-${ti}`)}

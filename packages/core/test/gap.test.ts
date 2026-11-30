@@ -268,3 +268,15 @@ describe('attributeGap', () => {
     expect(b.contributions[0]?.humanReason).toMatch(/next-day start\/full days, the line uses same-day start\/full days/);
   });
 });
+
+describe('bug-005: heatmap with bad (unvalidated) terms', () => {
+  it('bug-005 never returns NaN; skips an invalid rule exactly like calculate, and reports it', () => {
+    const badRate={ ...CUST, rules: CUST.rules.map((r, i) => (i===0 ? { ...r, tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: null, ratePerDayMinor: Number.NaN }] } } : r)) } as Terms;
+    const hm=heatmap(LINE, badRate, BASE);
+    expect(hm.gap.flat().filter((g) => !Number.isSafeInteger(g))).toEqual([]);
+    expect(hm.invalidRules).toEqual([{ party: 'CUSTOMER', scope: 'DEMURRAGE', message: expect.stringMatching(/rate must be a whole, non-negative amount/) }]);
+    // Equal to compareTerms on the same terms (which skips the same rule).
+    for(const [x, y] of [[0, 0], [10, 12], [30, 30]] as const) expect(hm.gap[y]?.[x]).toBe(cellGap(LINE, badRate, x, y).gapMinor);
+    expect(heatmap(LINE, CUST, BASE).invalidRules).toEqual([]);
+  });
+});

@@ -117,6 +117,15 @@ function SimulatorBody({ inputs, onSelect }: { inputs: HeatmapInputsResponse; on
         </Button>
       </div>
       {notice && <Message tone={notice.tone}>{notice.text}</Message>}
+      {hm.invalidRules.length>0 && (
+        <Message tone="warning" title="Some terms cannot be priced, so the loss map leaves them out" testId="invalid-rules">
+          {hm.invalidRules.map((r, i) => (
+            <span key={i}>
+              {r.party==='LINE' ? 'Line' : 'Customer'} {r.scope.toLowerCase()}: {r.message}.
+            </span>
+          ))}
+        </Message>
+      )}
 
       <div className="tm-grid-2" style={{ gridTemplateColumns: 'minmax(420px, 520px) 1fr' }}>
         <TermsTable line={line} customer={customer} type={type} lineReason={inputs.lineReason} customerReason={inputs.customerReason} onChange={(side, t) => (side==='line' ? setLine(t) : setCustomer(t))} />

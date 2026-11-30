@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { countDays, makeClassifier } from '../calendar/countDays';
 import { dateOfEpochDay, epochDayOf, inZone, localDate, weekdayOfEpochDay } from '../calendar/time';
+import { ruleProblem } from '../engine/calculate';
 import { priceDay } from '../engine/price';
 import { convertMinor, type FxTable } from '../model/fx';
 import { makeIso6346 } from '../model/iso6346';
@@ -148,6 +149,8 @@ export interface Heatmap {
     firstLossY: (number | null)[];
   };
   missingFx: boolean;
+  /** Rules skipped because their numbers or settings are invalid (they count as no charge, as in calculate). */
+  invalidRules: { party: Terms['party']; scope: ChargeRule['scope']; message: string }[];
 }
 
 export interface Range {
@@ -191,6 +194,7 @@ export function heatmap(lineTerms: Terms, customerTerms: Terms, base: ScenarioBa
     GI: goAt.map((t) => ys.map((y) => endPoint(t.plus({ days: y })))),
   };
 
+  const invalidRules: Heatmap['invalidRules']=[];
   const evaluator=(terms: Terms) => {
     const conv=converterFor(terms);
     const cache=new Map<string, Curve>();
@@ -203,7 +207,11 @@ export function heatmap(lineTerms: Terms, customerTerms: Terms, base: ScenarioBa
       }
       return c;
     };
-    const rules=terms.rules.filter((r) => r.startEvent==='DISCHARGED' || r.startEvent==='GATE_OUT_FULL');
+    const rules=terms.rules.filter((r) => {
+      const problem=ruleProblem(r);
+      if(problem) invalidRules.push({ party: terms.party, scope: r.scope, message: problem });
+      return problem===null && (r.startEvent==='DISCHARGED' || r.startEvent==='GATE_OUT_FULL');
+    });
     return (xi: number, yi: number): number => {
       let total=0;
       rules.forEach((rule, ri) => {
@@ -260,5 +268,6 @@ export function heatmap(lineTerms: Terms, customerTerms: Terms, base: ScenarioBa
     customer,
     stats: { totalCells, lossCells, lossShareBp: Math.floor((lossCells * 10000) / totalCells), worst, best, firstLossY },
     missingFx,
+    invalidRules,
   };
 }
