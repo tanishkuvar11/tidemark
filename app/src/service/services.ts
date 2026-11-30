@@ -58,6 +58,8 @@ export interface Ctx {
   jiraApp?: JiraPort;
   /** Who and where, from the Forge runtime. */
   call?: CallContext;
+  /** Optional logger (the resolver layer passes its own). */
+  log?: { error(msg: string, data?: Record<string, unknown>): void };
 }
 
 export interface DemoMeta {
@@ -368,7 +370,15 @@ export async function compareContainer(ctx: Ctx, world: World, shipment: Shipmen
   const customerTerms=pick(overrides.customerTermsId, resolved.customerTerms);
   const base={ container, events, port: world.port, asOf, ...(world.calendar ? { holidayCalendar: world.calendar } : {}) };
   const gap=compareTerms({ ...base, lineTerms, customerTerms });
-  const attribution=withAttribution ? attributeGap(lineTerms, customerTerms, (v) => compareTerms({ ...base, lineTerms, customerTerms: v }).gapMinor, gap.currency) : undefined;
+  // The "Why?" breakdown is an extra: if it fails, the ledger still loads without it (bug-008).
+  let attribution: ReturnType<typeof attributeGap> | undefined;
+  if(withAttribution) {
+    try {
+      attribution=attributeGap(lineTerms, customerTerms, (v) => compareTerms({ ...base, lineTerms, customerTerms: v }).gapMinor, gap.currency);
+    } catch(e) {
+      ctx.log?.error('[tidemark] attribution failed', { containerId: container.id, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
   const [charge, disputes]=await Promise.all([ctx.repo.charges.get(`CHG-${container.id}`), ctx.repo.disputes.list({ charge_id: `CHG-${container.id}` })]);
   return { container, events, lineTermsId: lineTerms.id, customerTermsId: customerTerms.id, gap, disputes, ...(attribution ? { attribution: toWireAttribution(attribution) } : {}), ...(charge ? { charge } : {}) };
 }
