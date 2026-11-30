@@ -1,0 +1,71 @@
+{
+  "id": "G53",
+  "title": "Year end with START_DAY_COUNTS",
+  "arithmetic": [
+    "Thu 31 Dec 2026 to Tue 5 Jan 2027: 6 dates. 3 free, days 4-6 at Rs 1,000. Total 300000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-31T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2027-01-05T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCCC",
+        "totalMinor": 300000
+      }
+    ]
+  }
+}

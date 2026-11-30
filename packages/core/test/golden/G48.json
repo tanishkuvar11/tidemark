@@ -1,0 +1,61 @@
+{
+  "id": "G48",
+  "title": "A one-day tier (toDay equals fromDay)",
+  "arithmetic": [
+    "1 free day. Tier 2 covers only day 2 (Rs 1,500); tier 3 is day 3+ (Rs 3,000).",
+    "Dec 1 free; Dec 2 = 150000; Dec 3 and 4 = 300000 each. Total 750000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 1,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 1,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 2,
+            "toDay": 2,
+            "ratePerDayMinor": 150000
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 300000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-01T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FCCC",
+        "totalMinor": 750000,
+        "amounts": [
+          0,
+          150000,
+          300000,
+          300000
+        ]
+      }
+    ]
+  }
+}

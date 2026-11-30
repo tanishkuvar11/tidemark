@@ -1,0 +1,96 @@
+{
+  "id": "G52",
+  "title": "WORKING days: a holiday on the tier boundary (excluded after free time)",
+  "arithmetic": [
+    "Fri 18 = day 1, Sat 19 = day 2, Sun 20 excluded (in free time), Mon 21 = day 3 (free).",
+    "Tue 22, Wed 23, Thu 24 = days 4-6 at Rs 1,000 (tier 2).",
+    "Fri 25 holiday, excluded: tier 3 does not start on it. Sat 26 = day 7 at Rs 2,000 (tier 3).",
+    "Sun 27 excluded. Mon 28 = day 8 at Rs 2,000.",
+    "Total 3 x 100000 + 2 x 200000 = 700000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "dayCounting": "WORKING",
+      "exclusionsApplyAfterFreeTime": true
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-18T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-28T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFXFCCCHCXC",
+        "totalMinor": 700000,
+        "amounts": [
+          0,
+          0,
+          0,
+          0,
+          100000,
+          100000,
+          100000,
+          0,
+          200000,
+          0,
+          200000
+        ]
+      }
+    ]
+  },
+  "holidays": [
+    {
+      "date": "2026-12-25",
+      "name": "Christmas"
+    }
+  ]
+}

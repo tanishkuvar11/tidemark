@@ -1,0 +1,56 @@
+{
+  "id": "G58",
+  "title": "DST fall-back with PRORATE_HOURS (Europe/Amsterdam, Rotterdam)",
+  "arithmetic": [
+    "Clocks go back from 03:00 to 02:00 on Sun 25 Oct 2026.",
+    "Step 1: Sat 24 Oct 10:00 CEST to Sun 25 Oct 10:00 CET is one local day (25 real hours): a full day, 240000.",
+    "Step 2: Oct 25 10:00 to Oct 26 10:00 (24h): 240000.",
+    "Step 3: Oct 26 10:00 to 16:00 = 6 of 24 hours: 240000 x 6/24 = 60000.",
+    "Total 540000 (naive 24h steps would drift by an hour)."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 0,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": null,
+            "ratePerDayMinor": 240000
+          }
+        ]
+      },
+      "partialDay": "PRORATE_HOURS",
+      "currency": "EUR"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-10-24T10:00:00+02:00"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-10-26T16:00:00+01:00"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "CCC",
+        "totalMinor": 540000,
+        "amounts": [
+          240000,
+          240000,
+          60000
+        ]
+      }
+    ]
+  },
+  "port": "NLRTM"
+}

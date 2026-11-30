@@ -1,0 +1,72 @@
+{
+  "id": "G46",
+  "title": "asOf before the discharge: nothing has happened yet",
+  "arithmetic": [
+    "asOf Sat 5 Dec; the discharge on Thu 10 Dec is after it, so it is ignored (info).",
+    "No start event: the clock has not started. Pattern empty, total 0; information only, so COMPLETE."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-10T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [
+      "EVENT_AFTER_AS_OF",
+      "NOT_STARTED"
+    ],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "NOT_STARTED",
+        "pattern": "",
+        "totalMinor": 0
+      }
+    ]
+  },
+  "asOf": "2026-12-05T00:00:00+05:30"
+}

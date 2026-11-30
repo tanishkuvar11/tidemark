@@ -22,7 +22,7 @@ export interface GoldenCase {
   rules: Array<Record<string, unknown> & { scope: ChargeScope }>;
   events: Array<{ kind: ContainerEvent['kind']; at: string; containerId?: string }>;
   containerType?: string;
-  port?: 'INNSA' | 'USNYC';
+  port?: 'INNSA' | 'USNYC' | 'NLRTM';
   holidays?: Array<{ date: string; name: string }>;
   validFrom?: string;
   mode?: 'NEGOTIATED' | 'AT_ACTUALS';
@@ -39,6 +39,7 @@ export interface GoldenCase {
 const PORTS={
   INNSA: PortSchema.parse({ code: 'INNSA', name: 'Nhava Sheva (JNPT)', timeZone: 'Asia/Kolkata' }),
   USNYC: PortSchema.parse({ code: 'USNYC', name: 'New York', timeZone: 'America/New_York' }),
+  NLRTM: PortSchema.parse({ code: 'NLRTM', name: 'Rotterdam', timeZone: 'Europe/Amsterdam' }),
 };
 const CONTAINER_ID='CSQU3054383';
 const LETTER: Record<Receipt['status'], string>={ FREE: 'F', CHARGEABLE: 'C', EXCLUDED_OFFDAY: 'X', EXCLUDED_HOLIDAY: 'H', UNPRICED: 'U' };

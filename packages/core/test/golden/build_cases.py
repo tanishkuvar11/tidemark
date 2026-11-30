@@ -262,6 +262,110 @@ case("G41","At-actuals customer terms",
   "No charges here; informational warning only."],
  [],[D(1),GO(4)],[],warnings=["AT_ACTUALS_TERMS"],mode="AT_ACTUALS")
 
+
+# ---------- added by the debug pass (Phase 1B); every number hand-worked below ----------
+def det(**kw):
+    r={"scope":"DETENTION","freeDays":3,"tiersByContainerType":{"40HC":BASE40,"20GP":BASE20}}
+    r.update(kw)
+    return r
+
+case("G42","One second after midnight touches the new date",
+ ["Discharged Tue 1 Dec 10:00, gated out Sat 5 Dec 00:00:01 IST.",
+  "Dates touched: Dec 1-5 = 5 days. 3 free, days 4-5 at Rs 1,000 = 2 x 100000 = 200000."],
+ [dem()],[D(1),ev("GATE_OUT_FULL","2026-12-05T00:00:01+05:30")],[ch("DEMURRAGE","FFFCC",200000)])
+
+case("G43","One second before midnight stays on the same date",
+ ["Gated out Fri 4 Dec 23:59:59 IST: dates touched Dec 1-4 = 4 days. Day 4 at Rs 1,000 = 100000."],
+ [dem()],[D(1),ev("GATE_OUT_FULL","2026-12-04T23:59:59+05:30")],[ch("DEMURRAGE","FFFC",100000)])
+
+case("G44","A UTC end instant that falls on the next local date",
+ ["Discharge 2026-11-30T20:00Z = Tue 1 Dec 01:30 IST (day 1 is Dec 1).",
+  "Gate-out 2026-12-04T19:00Z = Sat 5 Dec 00:30 IST, which touches Dec 5.",
+  "Dec 1-5 = 5 days: FFFCC = 2 x 100000 = 200000."],
+ [dem()],[ev("DISCHARGED","2026-11-30T20:00:00Z"),ev("GATE_OUT_FULL","2026-12-04T19:00:00Z")],[ch("DEMURRAGE","FFFCC",200000)])
+
+case("G45","Discharge, gate-out and empty return on the same day",
+ ["All three events on Tue 1 Dec (08:00, 12:00, 18:00). Each clock touches only Dec 1: day 1, free.",
+  "Demurrage F = 0, detention F = 0."],
+ [dem(),det()],[D(1,"08:00"),GO(1,"12:00"),GI(1,"18:00")],[ch("DEMURRAGE","F",0),ch("DETENTION","F",0)])
+
+case("G46","asOf before the discharge: nothing has happened yet",
+ ["asOf Sat 5 Dec; the discharge on Thu 10 Dec is after it, so it is ignored (info).",
+  "No start event: the clock has not started. Pattern empty, total 0; information only, so COMPLETE."],
+ [dem()],[D(10)],[ch("DEMURRAGE","",0,status="NOT_STARTED")],warnings=["EVENT_AFTER_AS_OF","NOT_STARTED"],asOf="2026-12-05T00:00:00+05:30")
+
+case("G47","Free days longer than the whole stay",
+ ["10 free days; Dec 1-5 is 5 days, all free. Total 0."],
+ [dem(freeDays=10,tiersByContainerType={"40HC":[{"fromDay":1,"toDay":None,"ratePerDayMinor":100000}]})],[D(1),GO(5)],[ch("DEMURRAGE","FFFFF",0)])
+
+ONE_DAY_TIER=[{"fromDay":1,"toDay":1,"ratePerDayMinor":0},{"fromDay":2,"toDay":2,"ratePerDayMinor":150000},{"fromDay":3,"toDay":None,"ratePerDayMinor":300000}]
+case("G48","A one-day tier (toDay equals fromDay)",
+ ["1 free day. Tier 2 covers only day 2 (Rs 1,500); tier 3 is day 3+ (Rs 3,000).",
+  "Dec 1 free; Dec 2 = 150000; Dec 3 and 4 = 300000 each. Total 750000."],
+ [dem(freeDays=1,tiersByContainerType={"40HC":ONE_DAY_TIER})],[D(1),GO(4)],[ch("DEMURRAGE","FCCC",750000,amounts=[0,150000,300000,300000])])
+
+XMAS2=[{"date":"2026-12-25","name":"Christmas"},{"date":"2026-12-26","name":"Boxing Day (illustrative)"}]
+FREE2=[{"fromDay":1,"toDay":2,"ratePerDayMinor":0},{"fromDay":3,"toDay":None,"ratePerDayMinor":100000}]
+case("G49","WORKING days: free time that starts on holidays and a Sunday",
+ ["2 free working days. Fri 25 (holiday), Sat 26 (holiday) and Sun 27 are excluded during free time.",
+  "Mon 28 = day 1, Tue 29 = day 2 (free), Wed 30 = day 3 at Rs 1,000. Total 100000."],
+ [dem(freeDays=2,dayCounting="WORKING",tiersByContainerType={"40HC":FREE2})],[D(25),GO(30)],[ch("DEMURRAGE","HHXFFC",100000)],holidays=XMAS2)
+
+case("G50","WORKING days: the first chargeable day is a holiday (charged by default)",
+ ["Tue 22 to Thu 24 are free days 1-3. Fri 25 is a holiday after free time; by default it is charged: day 4 at Rs 1,000.",
+  "Sat 26 = day 5 at Rs 1,000. Total 200000."],
+ [dem(dayCounting="WORKING")],[D(22),GO(26)],[ch("DEMURRAGE","FFFCC",200000)],holidays=XMAS)
+
+case("G51","The same input with exclusions applied after free time",
+ ["As G50, but exclusionsApplyAfterFreeTime: Fri 25 is excluded, so Sat 26 is day 4 at Rs 1,000.",
+  "Total 100000: exactly one day (Rs 1,000) less than G50."],
+ [dem(dayCounting="WORKING",exclusionsApplyAfterFreeTime=True)],[D(22),GO(26)],[ch("DEMURRAGE","FFFHC",100000)],holidays=XMAS)
+
+case("G52","WORKING days: a holiday on the tier boundary (excluded after free time)",
+ ["Fri 18 = day 1, Sat 19 = day 2, Sun 20 excluded (in free time), Mon 21 = day 3 (free).",
+  "Tue 22, Wed 23, Thu 24 = days 4-6 at Rs 1,000 (tier 2).",
+  "Fri 25 holiday, excluded: tier 3 does not start on it. Sat 26 = day 7 at Rs 2,000 (tier 3).",
+  "Sun 27 excluded. Mon 28 = day 8 at Rs 2,000.",
+  "Total 3 x 100000 + 2 x 200000 = 700000."],
+ [dem(dayCounting="WORKING",exclusionsApplyAfterFreeTime=True)],[D(18),GO(28)],
+ [ch("DEMURRAGE","FFXFCCCHCXC",700000,amounts=[0,0,0,0,100000,100000,100000,0,200000,0,200000])],holidays=XMAS)
+
+YE=[ev("DISCHARGED","2026-12-31T10:00:00+05:30"),ev("GATE_OUT_FULL","2027-01-05T10:00:00+05:30")]
+case("G53","Year end with START_DAY_COUNTS",
+ ["Thu 31 Dec 2026 to Tue 5 Jan 2027: 6 dates. 3 free, days 4-6 at Rs 1,000. Total 300000."],
+ [dem()],YE,[ch("DEMURRAGE","FFFCCC",300000)])
+
+case("G54","Year end with NEXT_DAY_COUNTS",
+ ["Counting starts on Fri 1 Jan 2027: Jan 1-5 = 5 dates. 3 free, days 4-5 at Rs 1,000. Total 200000."],
+ [dem(firstDayConvention="NEXT_DAY_COUNTS")],YE,[ch("DEMURRAGE","FFFCC",200000)])
+
+case("G55","29 February 2028 is a counted day",
+ ["Sun 27 Feb 2028 to Thu 2 Mar 2028 touches Feb 27, 28, 29, Mar 1, 2 = 5 dates.",
+  "3 free, days 4-5 at Rs 1,000. Total 200000."],
+ [dem()],[ev("DISCHARGED","2028-02-27T10:00:00+05:30"),ev("GATE_OUT_FULL","2028-03-02T10:00:00+05:30")],[ch("DEMURRAGE","FFFCC",200000)],asOf="2028-12-31T00:00:00+05:30")
+
+case("G56","NEXT_DAY_COUNTS from 29 February 2028 crosses into March",
+ ["Discharged Tue 29 Feb 2028 23:00; counting starts Wed 1 Mar. Gate-out Sat 4 Mar 01:00.",
+  "Mar 1-4 = 4 dates: 3 free, day 4 at Rs 1,000. Total 100000."],
+ [dem(firstDayConvention="NEXT_DAY_COUNTS")],[ev("DISCHARGED","2028-02-29T23:00:00+05:30"),ev("GATE_OUT_FULL","2028-03-04T01:00:00+05:30")],[ch("DEMURRAGE","FFFC",100000)],asOf="2028-12-31T00:00:00+05:30")
+
+case("G57","A 401-day stay",
+ ["Tue 1 Dec 2026 to Wed 5 Jan 2028: 365 days to 1 Dec 2027, plus 35 to 5 Jan 2028, so 401 dates touched.",
+  "Days 1-3 free; days 4-6 at Rs 1,000 = 300000; days 7-401 = 395 days at Rs 2,000 = 79000000.",
+  "Total 79300000."],
+ [dem()],[D(1),ev("GATE_OUT_FULL","2028-01-05T10:00:00+05:30")],[ch("DEMURRAGE","FFF"+"C"*398,79300000)],asOf="2028-12-31T00:00:00+05:30")
+
+FLAT_EUR=[{"fromDay":1,"toDay":None,"ratePerDayMinor":240000}]
+case("G58","DST fall-back with PRORATE_HOURS (Europe/Amsterdam, Rotterdam)",
+ ["Clocks go back from 03:00 to 02:00 on Sun 25 Oct 2026.",
+  "Step 1: Sat 24 Oct 10:00 CEST to Sun 25 Oct 10:00 CET is one local day (25 real hours): a full day, 240000.",
+  "Step 2: Oct 25 10:00 to Oct 26 10:00 (24h): 240000.",
+  "Step 3: Oct 26 10:00 to 16:00 = 6 of 24 hours: 240000 x 6/24 = 60000.",
+  "Total 540000 (naive 24h steps would drift by an hour)."],
+ [dem(freeDays=0,partialDay="PRORATE_HOURS",currency="EUR",tiersByContainerType={"40HC":FLAT_EUR})],
+ [ev("DISCHARGED","2026-10-24T10:00:00+02:00"),ev("GATE_OUT_FULL","2026-10-26T16:00:00+01:00")],
+ [ch("DEMURRAGE","CCC",540000,amounts=[240000,240000,60000])],port="NLRTM")
+
 for c in cases:
     with open(os.path.join(HERE,f"{c['id']}.json"),"w",encoding="utf-8") as f:
         json.dump(c,f,indent=2,ensure_ascii=False)

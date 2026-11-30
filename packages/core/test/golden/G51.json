@@ -1,0 +1,80 @@
+{
+  "id": "G51",
+  "title": "The same input with exclusions applied after free time",
+  "arithmetic": [
+    "As G50, but exclusionsApplyAfterFreeTime: Fri 25 is excluded, so Sat 26 is day 4 at Rs 1,000.",
+    "Total 100000: exactly one day (Rs 1,000) less than G50."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "dayCounting": "WORKING",
+      "exclusionsApplyAfterFreeTime": true
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-22T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-26T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFHC",
+        "totalMinor": 100000
+      }
+    ]
+  },
+  "holidays": [
+    {
+      "date": "2026-12-25",
+      "name": "Christmas"
+    }
+  ]
+}

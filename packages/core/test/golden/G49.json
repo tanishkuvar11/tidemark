@@ -1,0 +1,61 @@
+{
+  "id": "G49",
+  "title": "WORKING days: free time that starts on holidays and a Sunday",
+  "arithmetic": [
+    "2 free working days. Fri 25 (holiday), Sat 26 (holiday) and Sun 27 are excluded during free time.",
+    "Mon 28 = day 1, Tue 29 = day 2 (free), Wed 30 = day 3 at Rs 1,000. Total 100000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 2,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 2,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 3,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "dayCounting": "WORKING"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-12-25T10:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-30T10:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "HHXFFC",
+        "totalMinor": 100000
+      }
+    ]
+  },
+  "holidays": [
+    {
+      "date": "2026-12-25",
+      "name": "Christmas"
+    },
+    {
+      "date": "2026-12-26",
+      "name": "Boxing Day (illustrative)"
+    }
+  ]
+}

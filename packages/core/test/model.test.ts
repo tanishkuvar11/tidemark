@@ -115,8 +115,22 @@ describe('schemas', () => {
     ['last tier closed', [tier(1, 3), tier(4, 6)]],
     ['toDay before fromDay', [tier(3, 1), tier(2, null)]],
     ['empty', []],
+    ['overlapping tiers', [tier(1, 5), tier(3, null)]],
+    ['unsorted tiers', [tier(4, null), tier(1, 3)]],
   ])('rejects tiers: %s', (_n, tiers) => {
     expect(TierListSchema.safeParse(tiers).success).toBe(false);
+  });
+
+  it('explains tier problems in words a user can act on', () => {
+    const msg=(tiers: unknown) => {
+      const r=TierListSchema.safeParse(tiers);
+      return r.success ? '' : r.error.issues.map((i) => i.message).join(' | ');
+    };
+    expect(msg([tier(1, 3), tier(5, null)])).toMatch(/Tiers must be contiguous: expected fromDay 4/);
+    expect(msg([tier(1, 5), tier(3, null)])).toMatch(/Tiers must be contiguous: expected fromDay 6/);
+    expect(msg([tier(4, null), tier(1, 3)])).toMatch(/Only the last tier may be open-ended/);
+    expect(msg([tier(1, 3), tier(4, 6)])).toMatch(/The last tier must be open-ended/);
+    expect(msg([])).toMatch(/At least one tier/);
   });
 
   it('rejects negative and fractional rates', () => {

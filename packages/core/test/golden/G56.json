@@ -1,0 +1,74 @@
+{
+  "id": "G56",
+  "title": "NEXT_DAY_COUNTS from 29 February 2028 crosses into March",
+  "arithmetic": [
+    "Discharged Tue 29 Feb 2028 23:00; counting starts Wed 1 Mar. Gate-out Sat 4 Mar 01:00.",
+    "Mar 1-4 = 4 dates: 3 free, day 4 at Rs 1,000. Total 100000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      },
+      "firstDayConvention": "NEXT_DAY_COUNTS"
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2028-02-29T23:00:00+05:30"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2028-03-04T01:00:00+05:30"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFC",
+        "totalMinor": 100000
+      }
+    ]
+  },
+  "asOf": "2028-12-31T00:00:00+05:30"
+}

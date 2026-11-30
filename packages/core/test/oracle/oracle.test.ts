@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
-import { calculate, TermsSchema, type ChargeRuleInput, type ContainerEvent, type Ledger, type Terms } from '../../src/index';
+import { calculate, formatMoney, TermsSchema, type ChargeRuleInput, type ContainerEvent, type Ledger, type Terms } from '../../src/index';
 import { oracle, type OracleCharge } from './oracle';
 
 const CONTAINER='MSKU0000001';
@@ -213,5 +213,48 @@ describe('differential: the random inputs exercise what matters', () => {
     expect(stats.running / stats.cases).toBeGreaterThan(0.05);
     expect(stats.warnings / stats.cases).toBeGreaterThan(0.05);
     expect(stats.dstStay).toBeGreaterThan(30); // prorated days 23 h or 25 h long
+  }, 120_000);
+});
+
+describe('receipts and explanations (1,000 random cases)', () => {
+  it('every receipt is internally consistent, explained, and adds up', () => {
+    let receipts=0;
+    for(const sc of fc.sample(scenarioArb, { numRuns: 1000, seed: 99 })) {
+      const s=sc as Parameters<typeof build>[0];
+      const b=build(s);
+      // Half the cases carry clause references, which every receipt of that scope must cite.
+      const withRefs=receipts % 2===0;
+      const terms=withRefs ? { ...b.terms, clauseRefs: { DEMURRAGE: 'Annex A §2', DETENTION: 'Annex A §3', COMBINED: 'Annex A §4' } } : b.terms;
+      const l=calculate({ container: { id: CONTAINER, type: b.containerType, shipmentId: 'S' }, events: b.events, terms, port: { code: 'XXPRT', name: 'Port', timeZone: b.zone }, holidayCalendar: { id: 'H', dates: b.holidays }, asOf: b.asOf });
+      let ledgerSum=0;
+      for(const c of l.charges) {
+        let sum=0;
+        for(const r of c.days) {
+          receipts++;
+          sum+=r.amountMinor;
+          expect(Number.isSafeInteger(r.amountMinor) && r.amountMinor>=0).toBe(true);
+          expect(r.explanation.length).toBeGreaterThan(20);
+          if(r.status==='CHARGEABLE') {
+            expect(r.tierIndex).toBeTypeOf('number');
+            expect(r.rateMinor).toBeTypeOf('number');
+            const full=r.fraction.num===r.fraction.den;
+            // Full day: the rate. Part day: rate x num/den, rounded half up (checked independently here).
+            const expected=full ? r.rateMinor! : Number((BigInt(r.rateMinor!) * BigInt(r.fraction.num) * 2n + BigInt(r.fraction.den)) / (2n * BigInt(r.fraction.den)));
+            expect(r.amountMinor).toBe(expected);
+            expect(r.explanation).toContain(`Day ${r.dayIndex} of`);
+            expect(r.explanation).toContain(`${formatMoney(r.rateMinor!, c.currency)}/day`);
+          } else {
+            expect(r.amountMinor).toBe(0);
+            if(r.status==='FREE' || r.status==='UNPRICED') expect(r.explanation).toContain(`Day ${r.dayIndex} of`);
+          }
+          if(withRefs) expect(r.clauseRef).toBe(terms.clauseRefs[c.scope]);
+          else expect(r.clauseRef).toBeUndefined();
+        }
+        expect(c.totalMinor).toBe(sum);
+        ledgerSum+=c.totalMinor;
+      }
+      expect(l.totalMinor).toBe(ledgerSum);
+    }
+    expect(receipts).toBeGreaterThan(10_000);
   }, 120_000);
 });

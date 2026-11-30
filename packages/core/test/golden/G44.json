@@ -1,0 +1,73 @@
+{
+  "id": "G44",
+  "title": "A UTC end instant that falls on the next local date",
+  "arithmetic": [
+    "Discharge 2026-11-30T20:00Z = Tue 1 Dec 01:30 IST (day 1 is Dec 1).",
+    "Gate-out 2026-12-04T19:00Z = Sat 5 Dec 00:30 IST, which touches Dec 5.",
+    "Dec 1-5 = 5 days: FFFCC = 2 x 100000 = 200000."
+  ],
+  "rules": [
+    {
+      "scope": "DEMURRAGE",
+      "freeDays": 3,
+      "tiersByContainerType": {
+        "40HC": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 100000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 200000
+          }
+        ],
+        "20GP": [
+          {
+            "fromDay": 1,
+            "toDay": 3,
+            "ratePerDayMinor": 0
+          },
+          {
+            "fromDay": 4,
+            "toDay": 6,
+            "ratePerDayMinor": 50000
+          },
+          {
+            "fromDay": 7,
+            "toDay": null,
+            "ratePerDayMinor": 100000
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "kind": "DISCHARGED",
+      "at": "2026-11-30T20:00:00Z"
+    },
+    {
+      "kind": "GATE_OUT_FULL",
+      "at": "2026-12-04T19:00:00Z"
+    }
+  ],
+  "expect": {
+    "confidence": "COMPLETE",
+    "warnings": [],
+    "charges": [
+      {
+        "scope": "DEMURRAGE",
+        "status": "CLOSED",
+        "pattern": "FFFCC",
+        "totalMinor": 200000
+      }
+    ]
+  }
+}
