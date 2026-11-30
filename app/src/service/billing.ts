@@ -1,23 +1,45 @@
 // Ops -> Billing: freezing a shipment's customer-side ledger into versioned, hashed snapshots, and
 // correcting container events (which re-freezes and shows the difference).
-import { customerView, diffSnapshots, IMPORT_EVENT_KINDS, nextSnapshot, snapshotContent, verifySnapshots, type BillingSnapshot, type ContainerEvent, type CustomerContainerView, type Shipment } from '@tidemark/core';
+import { calculate, customerLedgerView, mirrorAtActuals, diffSnapshots, IMPORT_EVENT_KINDS, nextSnapshot, snapshotContent, verifySnapshots, type BillingSnapshot, type ContainerEvent, type CustomerContainerView, type Shipment } from '@tidemark/core';
 import type { FreezeResponse, RecordEventResponse, SnapshotsResponse } from '@tidemark/contracts';
 import { notFound, ServiceError } from './errors';
-import { asOfNow, compareContainer, snapshotsOf, worldFor, type Ctx } from './services';
+import { asOfNow, dischargeDate, snapshotsOf, termsFor, worldFor, type Ctx, type World } from './services';
+
+/**
+ * Customer-side views for many shipments with a fixed number of storage reads (bug-010: was one read
+ * per shipment and per container). Only the customer side is calculated; the line side is needed only
+ * to mirror at-actuals customers. Equal to customerView(compareTerms(...)) for every container (tested).
+ */
+export async function customerViewsByShipment(ctx: Ctx, shipments: readonly Shipment[], asOf: string): Promise<Map<string, CustomerContainerView[]>> {
+  const worlds=new Map<string, World>();
+  for(const code of new Set(shipments.map((s) => s.portCode))) worlds.set(code, await worldFor(ctx, code));
+  const containers=await ctx.repo.containers.listIn('shipment_id', shipments.map((s) => s.id));
+  const eventsBy=new Map<string, ContainerEvent[]>();
+  for(const e of await ctx.repo.events.listIn('container_id', containers.map((c) => c.id))) (eventsBy.get(e.containerId) ?? eventsBy.set(e.containerId, []).get(e.containerId)!).push(e);
+  const out=new Map<string, CustomerContainerView[]>();
+  for(const s of shipments) {
+    const w=worlds.get(s.portCode) as World;
+    const order=new Map(s.containerIds.map((id, i) => [id, i]));
+    const mine=containers.filter((c) => c.shipmentId===s.id).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+    out.set(
+      s.id,
+      mine.map((c) => {
+        const events=eventsBy.get(c.id) ?? [];
+        const { lineTerms, customerTerms }=termsFor(w, s, dischargeDate(events, w.port.timeZone, asOf));
+        const base={ container: c, events, port: w.port, asOf, ...(w.calendar ? { holidayCalendar: w.calendar } : {}) };
+        const ledger=customerTerms.mode==='AT_ACTUALS' ? mirrorAtActuals(calculate({ ...base, terms: lineTerms }), customerTerms) : calculate({ ...base, terms: customerTerms });
+        return customerLedgerView(ledger);
+      }),
+    );
+  }
+  return out;
+}
 
 export async function shipmentCustomerViews(ctx: Ctx, shipmentId: string, asOfOverride?: string): Promise<{ shipment: Shipment; asOf: string; views: CustomerContainerView[] }> {
   const shipment=await ctx.repo.shipments.get(shipmentId);
   if(!shipment) throw notFound(`Shipment ${shipmentId}`);
   const asOf=await asOfNow(ctx, asOfOverride);
-  const world=await worldFor(ctx, shipment.portCode);
-  const order=new Map(shipment.containerIds.map((id, i) => [id, i]));
-  const containers=(await ctx.repo.containers.list({ shipment_id: shipment.id })).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
-  const views: CustomerContainerView[]=[];
-  for(const c of containers) {
-    const events=await ctx.repo.events.list({ container_id: c.id });
-    views.push(customerView((await compareContainer(ctx, world, shipment, c, events, asOf, {}, false)).gap));
-  }
-  return { shipment, asOf, views };
+  return { shipment, asOf, views: (await customerViewsByShipment(ctx, [shipment], asOf)).get(shipment.id) ?? [] };
 }
 
 export async function freezeSnapshot(ctx: Ctx, input: { shipmentId: string; reason?: string }): Promise<FreezeResponse> {

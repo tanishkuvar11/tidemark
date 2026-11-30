@@ -5,7 +5,7 @@
 import { formatMoney, warningDigests, type Customer, type Dispute, type Shipment } from '@tidemark/core';
 import type { PortalContextResponse, PortalDispute, PortalDisputeResponse, PortalLedgerResponse, PortalSetupResponse, PortalShipmentsResponse } from '@tidemark/contracts';
 import { JiraError } from '../jira/port';
-import { shipmentCustomerViews } from './billing';
+import { customerViewsByShipment, shipmentCustomerViews } from './billing';
 import { notFound, ServiceError } from './errors';
 import { asOfNow, attachRequest, demoMeta, listEarlyWarnings, raiseDispute, snapshotsOf, type Ctx } from './services';
 
@@ -88,10 +88,17 @@ export async function portalShipments(ctx: Ctx): Promise<PortalShipmentsResponse
   const reminders=new Map(warningDigests(warnings).filter((d) => d.customerText).map((d) => [d.shipmentId, d.customerText.split('\n').slice(1).map((l) => l.replace(/^- /, ''))]));
   const ports=new Map((await ctx.repo.ports.list()).map((p) => [p.code, p.name]));
   const names=new Map(customers.map((c) => [c.id, c.name]));
+  // Batched: views for all shipments and all their disputes in a fixed number of reads (bug-010).
+  const viewsBy=await customerViewsByShipment(ctx, shipments, asOf);
+  const disputesBy=new Map<string, PortalDispute[]>();
+  for(const d of await ctx.repo.disputes.listIn('charge_id', shipments.flatMap((s) => s.containerIds.map((cid) => `CHG-${cid}`)))) {
+    const cid=d.chargeId.replace(/^CHG-/, '');
+    (disputesBy.get(cid) ?? disputesBy.set(cid, []).get(cid)!).push(portalDispute(d, cid));
+  }
   const rows=[];
   for(const s of shipments) {
-    const { views }=await shipmentCustomerViews(ctx, s.id, asOf);
-    const disputes=await disputesOf(ctx, s);
+    const views=viewsBy.get(s.id) ?? [];
+    const disputes=s.containerIds.flatMap((cid) => disputesBy.get(cid) ?? []);
     rows.push({
       shipmentId: s.id,
       blNumber: s.blNumber,
