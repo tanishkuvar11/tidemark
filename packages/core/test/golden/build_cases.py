@@ -47,7 +47,7 @@ case("G02","Last free day, then the first chargeable day",
   "Total Rs 1,000 = 100000 paise."],
  [dem()],[D(1),GO(4,"09:00")],[ch("DEMURRAGE","FFFC",100000,amounts=[0,0,0,100000])],
  clauseRefs={"DEMURRAGE.freeDays":"§4.1","DEMURRAGE.tiers":"§4.2"},
- explanations={"0":"Day 1 of demurrage (Tue 1 Dec 2026): free — day 1 of 3 free days under Golden Line tariff §4.1.",
+ explanations={"0":"Day 1 of demurrage (Tue 1 Dec 2026): free, day 1 of 3 free days under Golden Line tariff §4.1.",
                "3":"Day 4 of demurrage (Fri 4 Dec 2026): tier 2 (days 4–6) at ₹1,000/day under Golden Line tariff §4.2."})
 
 case("G03","Last day of tier 2",

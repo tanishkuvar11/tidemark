@@ -27,7 +27,7 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
     const t=side==='line' ? line : customer;
     const r=ruleOf(t, s);
     if(t.mode==='AT_ACTUALS') return <td className="tm-subtlest">at actuals</td>;
-    return <td>{r ? render(r) : <span className="tm-subtlest">—</span>}</td>;
+    return <td>{r ? render(r) : <span className="tm-subtlest">none</span>}</td>;
   };
   const mark=(d: boolean | undefined) => (d ? <span className="tm-visually-hidden"> (differs)</span> : null);
   const rowStyle=(d: boolean | undefined) => (d ? { background: 'var(--ds-background-warning, #fff7d6)' } : undefined);

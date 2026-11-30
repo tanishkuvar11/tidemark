@@ -4,7 +4,7 @@ modules:
       resource: ledger
       resolver:
         function: resolver
-      title: Tidemark — Evidence Ledger
+      title: Tidemark Evidence Ledger
       icon: resource:ledger;icon.svg
       viewportSize: large
   jira:projectPage:
@@ -20,7 +20,7 @@ modules:
       resource: portal
       resolver:
         function: portal-resolver
-      title: Tidemark — D&D statement
+      title: Tidemark D&D statement
       pages:
         - help_center
         - portal

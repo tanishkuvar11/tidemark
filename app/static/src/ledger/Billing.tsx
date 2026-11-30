@@ -61,7 +61,7 @@ export function BillingCard({ data, onChanged }: { data: LedgerResponse; onChang
 
 function DiffTable({ diff, currency, testId }: { diff: SnapshotDiff; currency: string; testId?: string }) {
   if(diff.changes.length===0) return <span className="tm-subtlest">No day changed.</span>;
-  const cell=(d?: { amountMinor: number; tierIndex?: number; status: string }) => (d ? `${money(d.amountMinor, currency)}${d.tierIndex ? ` · tier ${d.tierIndex}` : d.status==='FREE' ? ' · free' : ''}` : '—');
+  const cell=(d?: { amountMinor: number; tierIndex?: number; status: string }) => (d ? `${money(d.amountMinor, currency)}${d.tierIndex ? ` · tier ${d.tierIndex}` : d.status==='FREE' ? ' · free' : ''}` : 'none');
   return (
     <table className="tm-table" data-testid={testId}>
       <thead>

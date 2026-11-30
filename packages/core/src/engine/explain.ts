@@ -63,7 +63,7 @@ export function explain(i: ExplainInput): string {
   const when=formatDate(i.date);
   switch(i.status) {
     case 'FREE':
-      return `Day ${i.dayIndex} of ${scope} (${when}): free — day ${i.dayIndex} of ${i.freeDays} free days ${under(i)}.`;
+      return `Day ${i.dayIndex} of ${scope} (${when}): free, day ${i.dayIndex} of ${i.freeDays} free days ${under(i)}.`;
     case 'EXCLUDED_OFFDAY':
     case 'EXCLUDED_HOLIDAY': {
       const phase=i.reasons.includes('EXCLUDED_AFTER_FREE_TIME') ? 'excluded even after free time' : 'not counted during free time';

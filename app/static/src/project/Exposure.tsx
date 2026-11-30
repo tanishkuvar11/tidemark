@@ -183,7 +183,7 @@ function ExposureBody(props: {
                         <td className="tm-r">
                           <Money minor={drill==='financing' ? c.financingCostInWindowMinor : drill==='disputed' ? c.disputedMinor : c.outstandingMinor} currency={cur} />
                         </td>
-                        <td className="tm-r tm-num">{c.agingDays===null ? '—' : `${c.agingDays}d`}</td>
+                        <td className="tm-r tm-num">{c.agingDays===null ? 'n/a' : `${c.agingDays}d`}</td>
                         <td>{c.dueDate ? dateLabel(c.dueDate) : <span className="tm-subtlest">not billed</span>}</td>
                         <td>
                           {link?.issueKey ? (
