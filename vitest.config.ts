@@ -13,7 +13,10 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/core/src/**/*.ts'],
+      include: ['packages/core/src/**/*.ts', 'packages/contracts/src/**/*.ts', 'app/src/**/*.ts'],
+      // Forge-runtime-only glue: the entry point and the Forge SQL client run only inside Forge and are
+      // exercised by the live self-test (npm run selftest), not by unit tests (bug-003).
+      exclude: ['app/src/index.ts', 'app/src/storage/forgeSql.ts'],
       reporter: ['text-summary', 'text', 'json-summary'],
       // Enforced: the engine and calendar are the heart of the product.
       thresholds: {
@@ -24,6 +27,11 @@ export default defineConfig({
         'packages/core/src/exposure/**': { lines: 95, functions: 95, branches: 85 },
         'packages/core/src/billing/**': { lines: 95, functions: 95, branches: 80 },
         'packages/core/src/seed/**': { lines: 90 },
+        'packages/contracts/src/**': { lines: 95, functions: 95 },
+        'app/src/service/**': { lines: 90, functions: 95, branches: 70 },
+        'app/src/resolvers/**': { lines: 90, branches: 70 },
+        'app/src/storage/**': { lines: 90, branches: 85 },
+        'app/src/jira/**': { lines: 90, branches: 75 },
       },
     },
   },
