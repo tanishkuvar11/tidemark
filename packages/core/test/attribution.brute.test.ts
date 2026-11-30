@@ -130,7 +130,7 @@ describe('Shapley attribution vs brute-force enumeration of orderings', () => {
   });
 
   it('symmetry: dimensions with identical marginal effects get identical exact shares', () => {
-    // A game where dimensions 0 and 1 are interchangeable, checked on the raw Shapley helper inputs.
+    let pairs=0;
     fc.assert(
       fc.property(sideArb, sideArb, (ls, cs) => {
         const line=termsOf('LINE', ls);
@@ -138,13 +138,19 @@ describe('Shapley attribution vs brute-force enumeration of orderings', () => {
         const dims=differingDimensions(line, cust);
         const brute=bruteShapley(line, cust, dims);
         const a=attributeGap(line, cust, gapOf(line), 'INR');
+        expect(a.exact).toHaveLength(dims.length);
         for(let i=0; i<dims.length; i++) {
           for(let j=i + 1; j<dims.length; j++) {
-            if(brute[i]===brute[j]) expect(a.exact.find((x) => x.dimension===dims[i])!.numerator).toBe(a.exact.find((x) => x.dimension===dims[j])!.numerator);
+            if(brute[i]===brute[j]) {
+              pairs++;
+              expect(a.exact.find((x) => x.dimension===dims[i])!.numerator).toBe(a.exact.find((x) => x.dimension===dims[j])!.numerator);
+            }
           }
         }
       }),
       { numRuns: RUNS(60), seed: 34 },
     );
+    // A full run must actually meet symmetric pairs, or this check proves nothing.
+    if(!process.env.TM_FAST) expect(pairs).toBeGreaterThan(0);
   }, 60_000);
 });
