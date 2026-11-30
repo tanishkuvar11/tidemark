@@ -116,14 +116,18 @@ describe('issue panel context and workflow', () => {
     expect(!noCtx.ok && noCtx.error.message).toMatch(/Open this panel from a Jira issue/);
   });
 
-  it('moving to "ready to bill" swaps the Jira label and records the previous state', async () => {
+  it('moving between states swaps the Jira label and records the previous state', async () => {
+    // Changed with bug-001: this used to mark a RUNNING shipment (containers still out) ready to bill,
+    // which is now refused. A closed, uninvoiced shipment is ready to bill; billing it swaps the label.
     const { h, repo, jira }=setup();
     await loadAll(h);
-    const running=(await repo.issueLinks.list()).find((l) => l.state==='RUNNING')!;
-    ok(await h.setWorkflowState({ shipmentId: running.shipmentId, state: 'READY_TO_BILL' }));
-    expect(jira.labels.get(running.issueKey)).toEqual(new Set(['tidemark', 'dd-ready-to-bill']));
-    expect(jira.props.get(`${running.issueKey}:tidemark`)).toEqual({ shipmentId: running.shipmentId, state: 'READY_TO_BILL', previous: 'RUNNING' });
-    expect(ok(await h.getContainerLedger({ shipmentId: running.shipmentId })).state).toBe('READY_TO_BILL');
+    const ready=(await repo.issueLinks.list()).find((l) => l.state==='READY_TO_BILL')!;
+    ok(await h.setWorkflowState({ shipmentId: ready.shipmentId, state: 'READY_TO_BILL' }));
+    expect(jira.labels.get(ready.issueKey)).toEqual(new Set(['tidemark', 'dd-ready-to-bill']));
+    ok(await h.setWorkflowState({ shipmentId: ready.shipmentId, state: 'BILLED' }));
+    expect(jira.labels.get(ready.issueKey)).toEqual(new Set(['tidemark', 'dd-billed']));
+    expect(jira.props.get(`${ready.issueKey}:tidemark`)).toEqual({ shipmentId: ready.shipmentId, state: 'BILLED', previous: 'READY_TO_BILL' });
+    expect(ok(await h.getContainerLedger({ shipmentId: ready.shipmentId })).state).toBe('BILLED');
   });
 
   it('works without Jira links too (state kept in app storage)', async () => {
