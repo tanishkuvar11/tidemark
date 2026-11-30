@@ -556,9 +556,21 @@ export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; 
 export async function upsertTerms(ctx: Ctx, input: { terms?: unknown }): Promise<UpsertTermsResponse> {
   const parsed=TermsSchema.safeParse(input.terms);
   if(!parsed.success) throw new ServiceError('VALIDATION', 'Some fields in these terms need fixing before they can be saved.', fieldErrorsOf(parsed.error));
-  const existed=(await ctx.repo.terms.get(parsed.data.id))!==undefined;
-  await ctx.repo.terms.upsert([parsed.data]);
-  return { terms: parsed.data, created: !existed };
+  const existing=await ctx.repo.terms.get(parsed.data.id);
+  const current=existing?.revision ?? 0;
+  // A save that names the revision it started from must start from the stored one (bug-013).
+  if(parsed.data.revision!==undefined && parsed.data.revision!==current) throw new ServiceError('CONFLICT', `These terms were changed by someone else since you opened them (now revision ${current}). Reload them and apply your change again.`);
+  // Only one save can move the terms on from a given revision, even when two race.
+  const owner=ctx.newId();
+  if(!(await ctx.repo.claim([`terms-rev:${parsed.data.id}:${current}`], owner))) throw new ServiceError('CONFLICT', 'These terms were changed by someone else just now. Reload them and apply your change again.');
+  const saved={ ...parsed.data, revision: current + 1 };
+  try {
+    await ctx.repo.terms.upsert([saved]);
+  } catch(e) {
+    await ctx.repo.release([`terms-rev:${parsed.data.id}:${current}`], owner);
+    throw e;
+  }
+  return { terms: saved, created: existing===undefined };
 }
 
 // ---------- disputes and payments ----------

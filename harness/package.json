@@ -8,12 +8,13 @@
     "screens": "playwright test"
   },
   "dependencies": {
+    "@atlaskit/tokens": "*",
     "@tidemark/app": "*",
     "@tidemark/core": "*",
-    "@tidemark/static": "*",
-    "@atlaskit/tokens": "*"
+    "@tidemark/static": "*"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.49.0"
   }
 }

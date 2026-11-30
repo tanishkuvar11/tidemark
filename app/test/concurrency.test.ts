@@ -101,4 +101,30 @@ describe('concurrency', () => {
     expect((await h.raiseDispute!({ chargeId: charge, days: [day], reason: 'New evidence after rejection' }, admin)).ok).toBe(true);
     expect((await repo.disputes.list({ charge_id: charge })).filter((x) => x.dayDates.includes(day))).toHaveLength(2);
   });
+
+  it('bug-013 two editors saving the same terms: one wins, the other is told; no silent lost update', async () => {
+    for(const seed of [31, 32, 33]) {
+      const { repo, h }=await setup(seed);
+      const base=(await repo.terms.get('CT-BRT'))!;
+      const rev=base.revision ?? 0;
+      const a={ ...base, revision: rev, rules: base.rules.map((r) => ({ ...r, freeDays: r.freeDays + 1 })) };
+      const b={ ...base, revision: rev, name: 'Renamed by the other editor' };
+      const results=await Promise.all([h.upsertTerms!({ terms: a }, admin), h.upsertTerms!({ terms: b }, admin)]);
+      expect(results.filter((r) => r.ok).length, `seed ${seed}`).toBe(1);
+      const lost=results.find((r) => !r.ok)!;
+      expect(!lost.ok && lost.error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/changed by someone else/) });
+      expect((await repo.terms.get('CT-BRT'))!.revision).toBe(rev + 1);
+    }
+  });
+
+  it('bug-013 a save from a stale revision is refused; from the current one it succeeds', async () => {
+    const { repo, h }=await setup(34);
+    const t=(await repo.terms.get('CT-BRT'))!;
+    const first=(await h.upsertTerms!({ terms: { ...t, revision: t.revision ?? 0, name: 'v1' } }, admin)) as Result<{ terms: { revision?: number } }>;
+    expect(first.ok && first.data.terms.revision).toBe((t.revision ?? 0) + 1);
+    const stale=await h.upsertTerms!({ terms: { ...t, revision: t.revision ?? 0, name: 'stale' } }, admin);
+    expect(!stale.ok && stale.error.code).toBe('CONFLICT');
+    expect((await repo.terms.get('CT-BRT'))!.name).toBe('v1');
+    expect((await h.upsertTerms!({ terms: { ...t, revision: (t.revision ?? 0) + 1, name: 'v2' } }, admin)).ok).toBe(true);
+  });
 });

@@ -148,6 +148,8 @@ export const TermsSchema=z
     validTo: ISODateSchema.optional(),
     rules: z.array(ChargeRuleSchema),
     mode: z.enum(['NEGOTIATED', 'AT_ACTUALS']).default('NEGOTIATED'),
+    /** Optimistic concurrency: the stored revision; a save names the revision it started from (bug-013). */
+    revision: z.number().int().min(0).optional(),
     billing: z.object({
       creditDays: z.number().int().min(0).max(730),
       invoiceTrigger: z.enum(['ON_EMPTY_RETURN', 'ON_GATE_OUT', 'MONTHLY']),

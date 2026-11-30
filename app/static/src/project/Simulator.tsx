@@ -11,7 +11,7 @@ import {
   type FixResult,
   type Terms,
 } from '@tidemark/core';
-import type { HeatmapInputsResponse } from '@tidemark/contracts';
+import type { HeatmapInputsResponse, UpsertTermsResponse } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { DayStrips, rowsFromGap, StripLegend } from '../shared/charts';
 import { Button, EmptyState, ErrorBlock, LoadingBlock, Lozenge, Message, Modal, Money, money, Select, useResolver } from '../shared/ui';
@@ -32,10 +32,10 @@ export function Simulator({ onNeedSetup }: { onNeedSetup: () => void }) {
     }
     return <ErrorBlock message={state.message} onRetry={reload} />;
   }
-  return <SimulatorBody key={`${state.data.lineTerms.id}|${state.data.customerTerms.id}|${state.data.port.code}`} inputs={state.data} onSelect={(s) => setSel({ customerId: s.customerId ?? state.data.customerTerms.counterpartyId, lineId: s.lineId ?? state.data.lineTerms.counterpartyId, portCode: s.portCode ?? state.data.port.code })} />;
+  return <SimulatorBody key={`${state.data.lineTerms.id}|${state.data.customerTerms.id}|${state.data.port.code}`} inputs={state.data} onSaved={reload} onSelect={(s) => setSel({ customerId: s.customerId ?? state.data.customerTerms.counterpartyId, lineId: s.lineId ?? state.data.lineTerms.counterpartyId, portCode: s.portCode ?? state.data.port.code })} />;
 }
 
-function SimulatorBody({ inputs, onSelect }: { inputs: HeatmapInputsResponse; onSelect: (s: { customerId?: string; lineId?: string; portCode?: string }) => void }) {
+function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsResponse; onSelect: (s: { customerId?: string; lineId?: string; portCode?: string }) => void; onSaved: () => void }) {
   const [type, setType]=useState<string>('40HC');
   const [line, setLine]=useState<Terms>(() => normalizeTerms(inputs.lineTerms));
   const [customer, setCustomer]=useState<Terms>(() => normalizeTerms(inputs.customerTerms));
@@ -91,9 +91,12 @@ function SimulatorBody({ inputs, onSelect }: { inputs: HeatmapInputsResponse; on
   const runFix=() => setFix(fixTheQuote(line, customer, base, target));
   const save=async () => {
     try {
-      await call('upsertTerms', { terms: { ...customer, id: inputs.customerTerms.id } });
+      // Name the revision these edits started from, so a colleague's save in between is not overwritten.
+      const r=await call<UpsertTermsResponse>('upsertTerms', { terms: { ...customer, id: inputs.customerTerms.id, revision: inputs.customerTerms.revision ?? 0 } });
+      setCustomer(normalizeTerms(r.terms));
       setNotice({ tone: 'success', text: `Saved as "${customer.name}". New ledgers use these terms.` });
       setSaveOpen(false);
+      onSaved();
     } catch(e) {
       setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
       setSaveOpen(false);

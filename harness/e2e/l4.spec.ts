@@ -202,6 +202,17 @@ test.describe('interactions', () => {
     await expect(page.getByTestId('save-terms')).toBeEnabled();
   });
 
+  test('bug-013 simulator: saving twice in a row works (each save carries the new revision)', async ({ page }) => {
+    await page.goto('/?surface=project&tab=simulator');
+    for(const free of ['8', '9']) {
+      await page.getByTestId('editor-customer-DEMURRAGE-free').fill(free);
+      await page.getByTestId('save-terms').click();
+      await page.getByTestId('save-confirm').click();
+      await expect(page.getByText(/^Saved as /)).toBeVisible();
+      await expect(page.getByTestId('save-terms')).toBeDisabled(); // nothing unsaved after a save
+    }
+  });
+
   test('exposure: KPIs drill down; aging bars filter by customer', async ({ page }) => {
     await page.goto('/?surface=project&tab=exposure');
     await expect(page.getByTestId('drill-risk')).toContainText('Early warnings');
