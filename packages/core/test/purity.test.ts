@@ -20,6 +20,11 @@ describe('core purity', () => {
     expect(text).not.toMatch(/from\s+['"]@(forge|atlaskit)\//);
     expect(text).not.toMatch(/require\(\s*['"]@(forge|atlaskit)\//);
   });
+  it.each(files)('%s uses no Node-only API (core runs in the browser too)', (file) => {
+    const text=readFileSync(file, 'utf8');
+    expect(text).not.toMatch(/from\s+['"](node:|fs|path|crypto|os|util|buffer)['"/]/);
+    expect(text).not.toMatch(/\bprocess\.|\bBuffer\.|\brequire\(|__dirname/);
+  });
   it.each(files)('%s never reads the system clock', (file) => {
     const text=readFileSync(file, 'utf8');
     expect(text).not.toMatch(/Date\.now\(|new Date\(\s*\)|DateTime\.now\(|DateTime\.local\(\s*\)/);

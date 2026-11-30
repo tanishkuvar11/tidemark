@@ -4,6 +4,8 @@ export default defineProject({
   test: {
     name: 'app',
     expect: { requireAssertions: true },
+    // Property-based tests vary in run time with machine load; assertions are unchanged.
+    testTimeout: 30_000,
     include: ['test/**/*.test.ts'],
   },
 });

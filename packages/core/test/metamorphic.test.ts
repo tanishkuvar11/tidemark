@@ -4,6 +4,9 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { calculate, TermsSchema, type ChargeRuleInput, type ContainerEvent, type Ledger, type Terms } from '../src/index';
 
+// Mutation testing (Stryker) sets TM_FAST to cut random-case counts; normal runs use the full counts.
+const RUNS=(n: number) => (process.env.TM_FAST ? Math.max(20, Math.floor(n / 10)) : n);
+
 const PORT={ code: 'INNSA', name: 'Nhava Sheva', timeZone: 'Asia/Kolkata' };
 const HOLIDAYS={ id: 'H', dates: ['2026-12-25', '2027-01-26'] };
 const HOUR=3_600_000;
@@ -76,7 +79,7 @@ describe('metamorphic relations', () => {
         expect(combined.totalMinor).toBe((rate / 24) * hours);
         expect(split.totalMinor).toBe(combined.totalMinor);
       }),
-      { numRuns: 300, seed: 11 },
+      { numRuns: RUNS(300), seed: 11 },
     );
   }, 60_000);
 
@@ -89,7 +92,7 @@ describe('metamorphic relations', () => {
         expect(b.charges.map((c) => c.days.map((d) => d.amountMinor))).toEqual(a.charges.map((c) => c.days.map((d) => d.amountMinor * 2)));
         expect(b.totalMinor).toBe(2 * a.totalMinor);
       }),
-      { numRuns: 300, seed: 12 },
+      { numRuns: RUNS(300), seed: 12 },
     );
   }, 60_000);
 
@@ -105,7 +108,7 @@ describe('metamorphic relations', () => {
         // tierToDay on a receipt legitimately changes (open-ended -> 199); money and classification do not.
         expect(money(run(terms([split(dm), split(dt)]), events(e)))).toEqual(money(run(terms([dm, dt]), events(e))));
       }),
-      { numRuns: 300, seed: 13 },
+      { numRuns: RUNS(300), seed: 13 },
     );
   }, 60_000);
 
@@ -117,7 +120,7 @@ describe('metamorphic relations', () => {
         expect(b.containerId).toBe('TGHU7604308');
         expect({ ...b, containerId: a.containerId }).toEqual(a);
       }),
-      { numRuns: 200, seed: 14 },
+      { numRuns: RUNS(200), seed: 14 },
     );
   }, 60_000);
 
@@ -131,7 +134,7 @@ describe('metamorphic relations', () => {
           expect(later.totalMinor).toBe(atReturn.totalMinor);
         }
       }),
-      { numRuns: 300, seed: 15 },
+      { numRuns: RUNS(300), seed: 15 },
     );
   }, 120_000);
 });

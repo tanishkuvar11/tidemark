@@ -6,7 +6,9 @@ import { calculate, ChargeRuleSchema, TermsSchema, type ChargeRule, type Contain
 const PORT: Port={ code: 'INNSA', name: 'Nhava Sheva', timeZone: 'Asia/Kolkata' };
 const CONTAINER={ id: 'CSQU3054383', type: '40HC', shipmentId: 'S1' };
 const BASE=DateTime.fromISO('2026-06-01T00:00:00+05:30', { setZone: true });
-const RUNS={ numRuns: 300 };
+// Mutation testing (Stryker) sets TM_FAST to cut random-case counts; normal runs use the full counts.
+const RUNS=(n: number) => (process.env.TM_FAST ? Math.max(20, Math.floor(n / 10)) : n);
+const OPTS={ numRuns: RUNS(300) };
 
 /** Contiguous tiers with non-decreasing rates, starting at day 1 (valid for any freeDays). */
 const tiersArb=(nonDecreasing: boolean) =>
@@ -81,7 +83,7 @@ describe('engine properties', () => {
         const [short, long]=a<=b ? [a, b] : [b, a];
         expect(run(rule, s, short).totalMinor).toBeLessThanOrEqual(run(rule, s, long).totalMinor);
       }),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -102,7 +104,7 @@ describe('engine properties', () => {
           expect(run(rule, s, durMin).totalMinor).toBe(0);
         },
       ),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -115,7 +117,7 @@ describe('engine properties', () => {
         expect(Number.isSafeInteger(l.totalMinor)).toBe(true);
         expect(l.totalMinor).toBeGreaterThanOrEqual(0);
       }),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -125,7 +127,7 @@ describe('engine properties', () => {
         const holiday=BASE.plus({ minutes: s }).setZone('Asia/Kolkata').plus({ days: offset }).toISODate() as string;
         expect(run(rule, s, d, [holiday]).totalMinor).toBeLessThanOrEqual(run(rule, s, d).totalMinor);
       }),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -134,7 +136,7 @@ describe('engine properties', () => {
       fc.property(ruleArb({ dayCounting: fc.constant('CALENDAR') }, false), startArb, durArb, fc.integer({ min: -400, max: 400 }), (rule, s, d, shiftDays) => {
         expect(run(rule, s + shiftDays * 1440, d).totalMinor).toBe(run(rule, s, d).totalMinor);
       }),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -149,7 +151,7 @@ describe('engine properties', () => {
           }
         }
       }),
-      RUNS,
+      OPTS,
     );
   });
 
@@ -158,7 +160,7 @@ describe('engine properties', () => {
       fc.property(ruleArb({}, false), startArb, durArb, (rule, s, d) => {
         expect(run(rule, s, d)).toEqual(run(rule, s, d));
       }),
-      { numRuns: 100 },
+      { numRuns: RUNS(100) },
     );
   });
 });

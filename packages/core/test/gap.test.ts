@@ -142,6 +142,27 @@ describe('heatmap', () => {
     );
   });
 
+  it('50 random cells of the full 31x31 grid equal the engine, in Nhava Sheva and in Rotterdam (DST)', () => {
+    const zones=[PORT, { code: 'NLRTM', name: 'Rotterdam', timeZone: 'Europe/Amsterdam' }];
+    let checked=0;
+    fc.assert(
+      fc.property(ruleSet, ruleSet, fc.constantFrom(0, 1), fc.constantFrom('2026-03-20T22:30:00+01:00', '2026-10-20T09:30:00+02:00', '2026-12-07T09:30:00+05:30'), (l, c, zi, dischargeAt) => {
+        const base={ ...BASE, port: zones[zi]!, dischargeAt };
+        const line=termsFrom('LINE', l);
+        const cust=termsFrom('CUSTOMER', c);
+        const hm=heatmap(line, cust, base);
+        for(const [x, y] of fc.sample(fc.tuple(fc.integer({ min: 0, max: 30 }), fc.integer({ min: 0, max: 30 })), { numRuns: 5, seed: checked })) {
+          const r=cellGap(line, cust, x, y, base);
+          expect(hm.gap[y]?.[x]).toBe(r.gapMinor);
+          expect(hm.customer[y]?.[x]).toBe(r.customerTotalMinor);
+          checked++;
+        }
+      }),
+      { numRuns: 10, seed: 41 },
+    );
+    expect(checked).toBe(50);
+  }, 60_000);
+
   it('reports the worst cell, loss share and break-even boundary', () => {
     const hm=heatmap(LINE, CUST, BASE);
     expect(hm.x).toHaveLength(31);

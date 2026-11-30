@@ -11,3 +11,5 @@ fixtures/real/*
 !fixtures/real/*.test.ts
 test-results/
 playwright-report/
+reports/
+.stryker-tmp/
