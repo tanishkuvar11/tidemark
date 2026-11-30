@@ -25,6 +25,13 @@ class MemoryCollection<T, C extends string> implements Collection<T, C> {
       .sort((a, b) => cmp(this.def.idOf(a), this.def.idOf(b)))
       .map((r) => structuredClone(r));
   }
+  async listIn(column: C, values: readonly string[]) {
+    const set=new Set(values);
+    return [...this.rows.values()]
+      .filter((r) => set.has(this.def.columns[column](r) as string))
+      .sort((a, b) => cmp(this.def.idOf(a), this.def.idOf(b)))
+      .map((r) => structuredClone(r));
+  }
   async remove(ids: readonly string[]) {
     for(const id of ids) this.rows.delete(id);
   }

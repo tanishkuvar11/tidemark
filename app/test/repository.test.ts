@@ -131,3 +131,14 @@ describe('SQL repository statement generation', () => {
     for(const k of ENTITY_KEYS) expect(ENTITIES[k].table).toMatch(/^tm_[a-z_]+$/);
   });
 });
+
+describe('repository column typing (compile-time)', () => {
+  it('rejects unknown filter columns at compile time', async () => {
+    const r=createMemoryRepository('types');
+    // @ts-expect-error 'shipment' is not an indexed column of events (column names used to be unchecked).
+    await expect(r.events.list({ shipment: 'x' })).resolves.toEqual([]);
+    // @ts-expect-error same for listIn
+    await expect(r.events.listIn('shipment_id', ['x'])).resolves.toEqual([]);
+    expect(await r.events.listIn('container_id', [])).toEqual([]);
+  });
+});

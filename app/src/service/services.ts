@@ -345,7 +345,7 @@ export async function worldFor(ctx: Ctx, portCode: string): Promise<World> {
   return { terms, port, ...(calendar ? { calendar } : {}) };
 }
 
-function termsFor(world: World, shipment: Pick<Shipment, 'lineId' | 'customerId' | 'portCode'>, onDate: string) {
+export function termsFor(world: World, shipment: Pick<Shipment, 'lineId' | 'customerId' | 'portCode'>, onDate: string) {
   const line=resolveTerms(world.terms, { party: 'LINE', counterpartyId: shipment.lineId, portCode: shipment.portCode, onDate });
   const cust=resolveTerms(world.terms, { party: 'CUSTOMER', counterpartyId: shipment.customerId, portCode: shipment.portCode, onDate });
   if(!line.terms) throw new ServiceError('NOT_FOUND', `No line terms apply: ${line.reason}`);
@@ -353,7 +353,7 @@ function termsFor(world: World, shipment: Pick<Shipment, 'lineId' | 'customerId'
   return { line, cust, lineTerms: line.terms, customerTerms: cust.terms };
 }
 
-function dischargeDate(events: readonly ContainerEvent[], zone: string, fallback: string): string {
+export function dischargeDate(events: readonly ContainerEvent[], zone: string, fallback: string): string {
   const d=events.filter((e) => e.kind==='DISCHARGED').sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
   return d ? localDate(d.at, zone) : localDate(fallback, zone);
 }
@@ -526,6 +526,10 @@ export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; 
   const links=new Map((await ctx.repo.issueLinks.list()).map((l) => [l.shipmentId, l]));
   const worlds=new Map<string, World>();
   const contexts: WarningContext[]=[];
+  // One batched read for every open container's events (was one query per container: bug-009).
+  const eventsByContainer=new Map<string, ContainerEvent[]>();
+  for(const e of await ctx.repo.events.listIn('container_id', containers.map((c) => c.id))) (eventsByContainer.get(e.containerId) ?? eventsByContainer.set(e.containerId, []).get(e.containerId)!).push(e);
+  const containerById=new Map(containers.map((c) => [c.id, c]));
   for(const c of containers) {
     const s=shipments.get(c.shipmentId);
     if(!s) continue;
@@ -534,12 +538,12 @@ export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; 
       w=await worldFor(ctx, s.portCode);
       worlds.set(s.portCode, w);
     }
-    const events=await ctx.repo.events.list({ container_id: c.id });
+    const events=eventsByContainer.get(c.id) ?? [];
     const { lineTerms, customerTerms }=termsFor(w, s, dischargeDate(events, w.port.timeZone, asOf));
     contexts.push({ container: c, events, port: w.port, lineTerms, customerTerms, ...(w.calendar ? { holidayCalendar: w.calendar } : {}) });
   }
   const warnings=earlyWarnings(contexts, asOf, input.horizonDays).map((wr) => {
-    const c=containers.find((x) => x.id===wr.containerId) as Container;
+    const c=containerById.get(wr.containerId) as Container;
     const s=shipments.get(c.shipmentId) as Shipment;
     const link=links.get(s.id);
     return { ...wr, shipmentId: s.id, blNumber: s.blNumber, customerId: s.customerId, customerName: customers.get(s.customerId)?.name ?? s.customerId, ...(link ? { issueKey: link.issueKey } : {}) };

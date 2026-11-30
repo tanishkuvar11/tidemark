@@ -272,6 +272,8 @@ export interface GenerateOptions {
   seed?: number;
   /** The demo clock. Everything is placed relative to it. */
   asOf?: string;
+  /** Number of shipments (default 40, about 90 containers). Larger values are for stress tests. */
+  shipments?: number;
 }
 
 export function generateDemo(opts: GenerateOptions={}): DemoDataset {
@@ -302,7 +304,7 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
     return t.toISO({ suppressMilliseconds: true }) as string;
   };
 
-  const SHIPMENTS=40;
+  const SHIPMENTS=opts.shipments ?? 40;
   for(let i=0; i<SHIPMENTS; i++) {
     const hero=i===0;
     const customerId=hero ? 'CU-BRT' : (CUSTOMER_CYCLE[i % CUSTOMER_CYCLE.length] as string);

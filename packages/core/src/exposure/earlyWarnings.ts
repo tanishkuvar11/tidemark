@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 import { calculate } from '../engine/calculate';
 import { mirrorAtActuals } from '../gap/compare';
-import { inZone } from '../calendar/time';
+import { inZone, tryParseInstant } from '../calendar/time';
 import type { Charge, Ledger } from '../engine/types';
 import type { ChargeScope, Container, ContainerEvent, HolidayCalendar, Port, Terms } from '../model/schemas';
 
@@ -56,12 +56,25 @@ export function earlyWarnings(contexts: readonly WarningContext[], asOf: string,
     const today=now.toISODate() as string;
     const projectedAsOf=now.startOf('day').plus({ days: horizonDays + 1 }).toISO() as string;
     const base={ container: ctx.container, events: ctx.events, port: ctx.port, ...(ctx.holidayCalendar ? { holidayCalendar: ctx.holidayCalendar } : {}) };
-    const lineNow=calculate({ ...base, terms: ctx.lineTerms, asOf });
     const lineLater=calculate({ ...base, terms: ctx.lineTerms, asOf: projectedAsOf });
-    let custLater: Ledger | undefined;
-    if(ctx.customerTerms) {
-      custLater=ctx.customerTerms.mode==='AT_ACTUALS' ? mirrorAtActuals(lineLater, ctx.customerTerms) : calculate({ ...base, terms: ctx.customerTerms, asOf: projectedAsOf });
-    }
+    // Day classification runs in date order, so with no event between asOf and the horizon end, the
+    // ledger "now" is the projected ledger's days up to today (same statuses). One calculation instead of
+    // two (bug-009). If such an event exists, calculate "now" separately, exactly as before.
+    const asOfMs=Date.parse(asOf);
+    const projMs=Date.parse(projectedAsOf);
+    const eventInHorizon=ctx.events.some((e) => {
+      const t=tryParseInstant(e.at)?.toMillis();
+      return t!==undefined && t>asOfMs && t<=projMs;
+    });
+    // "Now" holds exactly the days that start before asOf (an asOf at local midnight does not touch the
+    // new date), for full-day and pro-rata counting alike.
+    const lineNow: Pick<Ledger, 'charges'>=eventInHorizon ? calculate({ ...base, terms: ctx.lineTerms, asOf }) : { charges: lineLater.charges.map((c) => ({ ...c, days: c.days.filter((d) => Date.parse(d.from)<asOfMs) })) };
+    // The customer side is only needed for containers that warn (most do not): computed lazily, once.
+    let custCache: Ledger | undefined | null=null;
+    const custLater=(): Ledger | undefined => {
+      if(custCache===null) custCache=!ctx.customerTerms ? undefined : ctx.customerTerms.mode==='AT_ACTUALS' ? mirrorAtActuals(lineLater, ctx.customerTerms) : calculate({ ...base, terms: ctx.customerTerms, asOf: projectedAsOf });
+      return custCache;
+    };
 
     for(const charge of lineNow.charges) {
       if(charge.status!=='RUNNING') continue;
@@ -76,7 +89,7 @@ export function earlyWarnings(contexts: readonly WarningContext[], asOf: string,
       const startOfTarget=DateTime.fromISO(target.date, { zone }).startOf('day');
       const hoursLeft=alreadyCharging ? 0 : Math.max(0, Math.floor(startOfTarget.diff(now, 'hours').hours));
       const lineCost=target.rateMinor ?? 0;
-      const custAmt=customerAmountOn(custLater, target.date);
+      const custAmt=customerAmountOn(custLater(), target.date);
       out.push({
         containerId: ctx.container.id,
         scope: charge.scope,

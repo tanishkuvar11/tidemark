@@ -95,6 +95,18 @@ class SqlCollection<T, C extends string> implements Collection<T, C> {
     return out;
   }
 
+  async listIn(column: C, values: readonly string[]) {
+    if(!this.cols.includes(column)) throw new Error(`Column ${column} is not indexed on ${this.def.table}`);
+    const unique=[...new Set(values)];
+    const out: T[]=[];
+    for(let i=0; i<unique.length; i+=PAGE) {
+      const chunk=unique.slice(i, i + PAGE);
+      const rows=await this.db.query<{ payload: string }>(`SELECT payload FROM ${this.def.table} WHERE ns = ? AND ${column} IN (${chunk.map(() => '?').join(', ')}) ORDER BY id`, [this.ns, ...chunk]);
+      out.push(...rows.map((r) => JSON.parse(r.payload) as T));
+    }
+    return out.sort((a, b) => (this.def.idOf(a)<this.def.idOf(b) ? -1 : 1));
+  }
+
   async remove(ids: readonly string[]) {
     const unique=[...new Set(ids)];
     for(let i=0; i<unique.length; i+=PAGE) {

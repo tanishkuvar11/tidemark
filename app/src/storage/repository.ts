@@ -18,6 +18,8 @@ export interface Collection<T, C extends string> {
   get(id: string): Promise<T | undefined>;
   getMany(ids: readonly string[]): Promise<T[]>;
   list(where?: Where<C>): Promise<T[]>;
+  /** Rows whose indexed column equals any of the values (one round trip per chunk, not per value). */
+  listIn(column: C, values: readonly string[]): Promise<T[]>;
   remove(ids: readonly string[]): Promise<void>;
   count(): Promise<number>;
 }
@@ -43,8 +45,10 @@ export const ENTITIES={
 };
 
 type Defs=typeof ENTITIES;
-type ItemOf<D>=D extends EntityDef<infer T, string> ? T : never;
-type ColsOf<D>=D extends EntityDef<unknown, infer C> ? C : never;
+type ItemOf<D>=D extends EntityDef<infer T, infer _C> ? T : never;
+// Infer both parameters: matching T against unknown fails (parameter variance) and made C never, so
+// column names in list() filters went unchecked.
+type ColsOf<D>=D extends EntityDef<infer _T, infer C> ? C : never;
 export type Collections={ [K in keyof Defs]: Collection<ItemOf<Defs[K]>, ColsOf<Defs[K]>> };
 
 export interface Repository extends Collections {

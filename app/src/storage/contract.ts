@@ -72,6 +72,17 @@ export const REPOSITORY_CONTRACT: ContractCase[]=[
     },
   },
   {
+    name: 'listIn returns rows whose column is any of the values, ordered by id (one query per chunk)',
+    run: async (r) => {
+      await r.clearAll();
+      await r.events.upsert([...events].reverse());
+      const two=containers.slice(0, 2).map((c) => c.id);
+      const got=await r.events.listIn('container_id', [...two, two[0]!, 'NOPE0000000']);
+      eq(got.map((e) => e.id), events.filter((e) => two.includes(e.containerId)).map((e) => e.id).sort(), 'events of two containers, deduplicated, sorted by id');
+      eq(await r.events.listIn('container_id', []), [], 'empty list');
+    },
+  },
+  {
     name: 'getMany returns found items only, deduplicated',
     run: async (r) => {
       await r.clearAll();
