@@ -22,6 +22,7 @@ modules:
         function: portal-resolver
       title: Tidemark — D&D statement
       pages:
+        - help_center
         - portal
         - my_requests
       unlicensedAccess:
