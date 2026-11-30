@@ -83,6 +83,24 @@ export const REPOSITORY_CONTRACT: ContractCase[]=[
     },
   },
   {
+    name: 'claims: exactly one of many racing claimers wins; release frees only its own keys',
+    run: async (r) => {
+      await r.clearAll();
+      const wins=await Promise.all(Array.from({ length: 8 }, (_, i) => r.claim(['day:C1:2026-12-01', `extra:${i}`], `owner-${i}`)));
+      eq(wins.filter(Boolean).length, 1, 'one winner');
+      const winner=`owner-${wins.indexOf(true)}`;
+      assert(!(await r.claim(['day:C1:2026-12-01'], 'late')), 'taken key refuses a new owner');
+      assert(await r.claim(['day:C1:2026-12-01'], winner), 'the owner may claim again');
+      // A failed claim leaves nothing behind: its other key is free for someone else.
+      assert(await r.claim(['extra:0', 'extra:1', 'extra:2', 'extra:3', 'extra:4', 'extra:5', 'extra:6', 'extra:7'].filter((k) => k!==`extra:${wins.indexOf(true)}`), 'third'), 'losers released their keys');
+      await r.release(['day:C1:2026-12-01'], 'not-the-owner');
+      assert(!(await r.claim(['day:C1:2026-12-01'], 'late')), 'release by another owner does nothing');
+      await r.release(['day:C1:2026-12-01'], winner);
+      assert(await r.claim(['day:C1:2026-12-01'], 'late'), 'released key can be claimed');
+      assert(await r.claim([], 'anyone'), 'empty claim succeeds');
+    },
+  },
+  {
     name: 'getMany returns found items only, deduplicated',
     run: async (r) => {
       await r.clearAll();

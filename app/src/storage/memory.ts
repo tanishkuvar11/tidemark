@@ -50,6 +50,7 @@ function cmp(a: string, b: string) {
 /** In-memory repository with the same semantics as the SQL one (ordered by id, deep copies). */
 export function createMemoryRepository(namespace='memory'): Repository {
   const meta=new Map<string, unknown>();
+  const claims=new Map<string, string>();
   const cols=Object.fromEntries(ENTITY_KEYS.map((k) => [k, new MemoryCollection(ENTITIES[k] as EntityDef<unknown, string>)])) as unknown as Collections;
   return {
     ...cols,
@@ -62,12 +63,22 @@ export function createMemoryRepository(namespace='memory'): Repository {
     async setMeta<T>(key: string, value: T) {
       meta.set(key, structuredClone(value));
     },
+    // No await before the check-and-set: atomic within one JavaScript turn.
+    async claim(keys: readonly string[], owner: string) {
+      if(keys.some((k) => claims.has(k) && claims.get(k)!==owner)) return false;
+      for(const k of keys) claims.set(k, owner);
+      return true;
+    },
+    async release(keys: readonly string[], owner: string) {
+      for(const k of keys) if(claims.get(k)===owner) claims.delete(k);
+    },
     async openContainerIds() {
       const closed=new Set((await cols.events.list({ kind: 'GATE_IN_EMPTY' })).map((e) => e.containerId));
       return (await cols.containers.list()).map((c) => c.id).filter((id) => !closed.has(id));
     },
     async clearAll() {
       meta.clear();
+      claims.clear();
       for(const k of ENTITY_KEYS) (cols[k] as unknown as MemoryCollection<unknown, string>).clear();
     },
   };

@@ -57,6 +57,14 @@ export interface Repository extends Collections {
   /** Small JSON settings and markers. */
   getMeta<T>(key: string): Promise<T | undefined>;
   setMeta<T>(key: string, value: T): Promise<void>;
+  /**
+   * Atomically claims keys for an owner. Succeeds only if no key is held by another owner (keys the
+   * same owner already holds count as claimed); on failure nothing stays claimed by this call.
+   * Serialises racing requests across Forge invocations (bug-011, bug-012).
+   */
+  claim(keys: readonly string[], owner: string): Promise<boolean>;
+  /** Releases the keys this owner holds. */
+  release(keys: readonly string[], owner: string): Promise<void>;
   /** Ids of containers with no GATE_IN_EMPTY event yet (clocks still running). */
   openContainerIds(): Promise<string[]>;
   /** Deletes everything in this namespace. */

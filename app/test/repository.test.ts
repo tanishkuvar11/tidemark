@@ -42,9 +42,11 @@ function recordingClient() {
 }
 
 describe('SQL repository statement generation', () => {
-  it('creates one idempotent table per entity plus meta, each keyed by (ns, id) with indexes', () => {
+  it('creates one idempotent table per entity plus meta and claims, each keyed by namespace', () => {
     const ddl=schemaStatements();
-    expect(ddl).toHaveLength(ENTITY_KEYS.length + 1);
+    // Entities + tm_meta + tm_claims (added with bug-011: atomic claims for racing requests).
+    expect(ddl).toHaveLength(ENTITY_KEYS.length + 2);
+    expect(ddl.find((s) => s.ddl.includes('tm_claims '))?.ddl).toContain('PRIMARY KEY (ns, k)');
     for(const s of ddl) {
       expect(s.ddl).toMatch(/^CREATE TABLE IF NOT EXISTS tm_/);
       expect(s.ddl).not.toContain(';');
@@ -101,7 +103,8 @@ describe('SQL repository statement generation', () => {
   it('scopes every delete to the namespace', async () => {
     const { client, statements }=recordingClient();
     await createSqlRepository(client, 'selftest').clearAll();
-    expect(statements).toHaveLength(ENTITY_KEYS.length + 1);
+    // Entities + tm_meta + tm_claims (bug-011), each scoped to the namespace.
+    expect(statements).toHaveLength(ENTITY_KEYS.length + 2);
     for(const s of statements) {
       expect(s.sql).toMatch(/^DELETE FROM tm_\w+ WHERE ns = \?$/);
       expect(s.params).toEqual(['selftest']);

@@ -9,6 +9,7 @@ export interface SqlClient {
 }
 
 const META_TABLE='tm_meta';
+const CLAIMS_TABLE='tm_claims';
 const PAGE=500;
 const MAX_ROWS_PER_INSERT=200;
 const MAX_BYTES_PER_INSERT=700_000; // Forge SQL request limit is 1 MiB
@@ -29,6 +30,7 @@ export function schemaStatements(): { name: string; ddl: string }[] {
       ddl: [`CREATE TABLE IF NOT EXISTS ${d.table} (`, ['ns VARCHAR(64) NOT NULL', 'id VARCHAR(128) NOT NULL', ...colDdl, 'payload MEDIUMTEXT NOT NULL', 'PRIMARY KEY (ns, id)', ...idx].join(', '), ')'].join(''),
     };
   });
+  out.push({ name: `v002_create_${CLAIMS_TABLE}`, ddl: `CREATE TABLE IF NOT EXISTS ${CLAIMS_TABLE} (ns VARCHAR(64) NOT NULL, k VARCHAR(255) NOT NULL, owner VARCHAR(128) NOT NULL, PRIMARY KEY (ns, k))` });
   out.push({ name: `v001_create_${META_TABLE}`, ddl: `CREATE TABLE IF NOT EXISTS ${META_TABLE} (ns VARCHAR(64) NOT NULL, k VARCHAR(128) NOT NULL, v MEDIUMTEXT NOT NULL, PRIMARY KEY (ns, k))` });
   return out;
 }
@@ -134,6 +136,22 @@ export function createSqlRepository(db: SqlClient, namespace: string, backend='f
     async setMeta<T>(key: string, value: T) {
       await db.query(`INSERT INTO ${META_TABLE} (ns, k, v) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)`, [namespace, key, JSON.stringify(value)]);
     },
+    async claim(keys: readonly string[], owner: string) {
+      const unique=[...new Set(keys)];
+      if(unique.length===0) return true;
+      // One statement: inserts the free keys, leaves taken ones untouched (the primary key decides races).
+      await db.query(`INSERT INTO ${CLAIMS_TABLE} (ns, k, owner) VALUES ${unique.map(() => '(?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE owner=owner`, unique.flatMap((k) => [namespace, k, owner]));
+      const rows=await db.query<{ k: string; owner: string }>(`SELECT k, owner FROM ${CLAIMS_TABLE} WHERE ns = ? AND k IN (${unique.map(() => '?').join(', ')})`, [namespace, ...unique]);
+      if(rows.length===unique.length && rows.every((r) => r.owner===owner)) return true;
+      // Someone else holds at least one key: give back what this call took.
+      await db.query(`DELETE FROM ${CLAIMS_TABLE} WHERE ns = ? AND owner = ? AND k IN (${unique.map(() => '?').join(', ')})`, [namespace, owner, ...unique]);
+      return false;
+    },
+    async release(keys: readonly string[], owner: string) {
+      const unique=[...new Set(keys)];
+      if(unique.length===0) return;
+      await db.query(`DELETE FROM ${CLAIMS_TABLE} WHERE ns = ? AND owner = ? AND k IN (${unique.map(() => '?').join(', ')})`, [namespace, owner, ...unique]);
+    },
     async openContainerIds() {
       const rows=await db.query<{ id: string }>(
         `SELECT c.id AS id FROM ${ENTITIES.containers.table} c WHERE c.ns = ? AND NOT EXISTS (SELECT 1 FROM ${ENTITIES.events.table} e WHERE e.ns = c.ns AND e.container_id = c.id AND e.kind = 'GATE_IN_EMPTY') ORDER BY c.id`,
@@ -144,6 +162,7 @@ export function createSqlRepository(db: SqlClient, namespace: string, backend='f
     async clearAll() {
       for(const k of ENTITY_KEYS) await db.query(`DELETE FROM ${ENTITIES[k].table} WHERE ns = ?`, [namespace]);
       await db.query(`DELETE FROM ${META_TABLE} WHERE ns = ?`, [namespace]);
+      await db.query(`DELETE FROM ${CLAIMS_TABLE} WHERE ns = ?`, [namespace]);
     },
   };
 }

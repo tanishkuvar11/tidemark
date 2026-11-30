@@ -599,9 +599,12 @@ export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: st
   const open=(await ctx.repo.disputes.list({ charge_id: charge.id })).filter((d) => d.status==='OPEN' || d.status==='UNDER_REVIEW');
   const overlap=input.days.filter((d) => open.some((o) => o.dayDates.includes(d)));
   if(overlap.length) throw new ServiceError('CONFLICT', `These days are already under dispute: ${overlap.join(', ')}.`);
+  const id=`DSP-${ctx.newId()}`;
+  // The read above misses a request racing this one; claiming each day settles the race in storage (bug-011).
+  if(!(await ctx.repo.claim(disputeDayKeys(charge.id, input.days), id))) throw new ServiceError('CONFLICT', 'Someone is raising a dispute on these days right now. Reload to see it.');
   const now=ctx.now();
   const dispute: Dispute={
-    id: `DSP-${ctx.newId()}`,
+    id,
     chargeId: charge.id,
     dayDates: [...new Set(input.days)].sort(),
     reason: input.reason.trim(),
@@ -613,9 +616,18 @@ export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: st
     ...(input.requestKey ? { requestKey: input.requestKey } : {}),
     ...(ctx.call?.accountId ? { raisedByAccountId: ctx.call.accountId } : {}),
   };
-  await ctx.repo.disputes.upsert([dispute]);
+  try {
+    await ctx.repo.disputes.upsert([dispute]);
+  } catch(e) {
+    await ctx.repo.release(disputeDayKeys(charge.id, input.days), id);
+    throw e;
+  }
   await syncDisputeState(ctx, charge.id);
   return { dispute };
+}
+
+function disputeDayKeys(chargeId: string, days: readonly string[]): string[] {
+  return [...new Set(days)].sort().map((d) => `dispute-day:${chargeId}:${d}`);
 }
 
 /** Attaches the customer request that carries a dispute (set after the request is created). */
@@ -642,6 +654,7 @@ export async function resolveDispute(ctx: Ctx, input: { disputeId: string; statu
     if(e instanceof DisputeTransitionError) throw new ServiceError('CONFLICT', e.message);
     throw e;
   }
+
   const charge=await ctx.repo.charges.get(d.chargeId);
   const currency=charge?.currency ?? 'INR';
   let customerText: string;
@@ -651,7 +664,18 @@ export async function resolveDispute(ctx: Ctx, input: { disputeId: string; statu
   } else if(input.status==='ACCEPTED') customerText=acceptanceReply(d, currency, input.note);
   else customerText=`We are reviewing your dispute of ${d.dayDates.length} day${d.dayDates.length===1 ? '' : 's'}. We will reply here with the outcome.${input.note?.trim() ? `\n\n${input.note.trim()}` : ''}`;
   if(input.status!=='UNDER_REVIEW') next={ ...next, reply: customerText };
-  await ctx.repo.disputes.upsert([next]);
+  // Each status is left once: claiming the move out of it lets exactly one racing decision through
+  // (bug-012). Taken just before the write and given back if the write fails, so a dispute never sticks.
+  const moveKey=[`dispute-move:${d.id}:${d.status}`];
+  const mover=`${input.status}:${ctx.newId()}`;
+  if(!(await ctx.repo.claim(moveKey, mover))) throw new ServiceError('CONFLICT', 'This dispute was just updated by someone else. Reload to see its current status.');
+  try {
+    await ctx.repo.disputes.upsert([next]);
+  } catch(e) {
+    await ctx.repo.release(moveKey, mover);
+    throw e;
+  }
+  if(input.status==='ACCEPTED' || input.status==='REJECTED') await ctx.repo.release(disputeDayKeys(d.chargeId, d.dayDates), d.id);
   await syncDisputeState(ctx, d.chargeId);
 
   let notified: boolean | undefined;
