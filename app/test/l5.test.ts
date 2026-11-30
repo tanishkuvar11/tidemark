@@ -305,3 +305,20 @@ describe('scheduled early warnings (trigger handler, fixed asOf)', () => {
     for(const w of warnings.filter((x) => x.shipmentId===t!.shipmentId && x.lineCostPerDayMinor!==x.customerRecoveryPerDayMinor)) expect(last.text).not.toContain(formatMoney(w.lineCostPerDayMinor, w.currency));
   });
 });
+
+describe('bug-001: "Mark ready to bill" on real (derived) states', () => {
+  it('bug-001 refuses READY_TO_BILL while a container is still out, and freezes a closed shipment', async () => {
+    const { h, repo }=await world({ link: false });
+    const open=new Set(await repo.openContainerIds());
+    const running=demo.shipments.find((s) => s.containerIds.some((id) => open.has(id)))!;
+    const bad=await h.setWorkflowState({ shipmentId: running.id, state: 'READY_TO_BILL' }, admin);
+    expect(!bad.ok && bad.error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/still out/) });
+    expect(await repo.snapshots.count()).toBe(0);
+    // A closed, uninvoiced shipment derives to READY_TO_BILL but has no snapshot until ops marks it.
+    const closed=demo.shipments.find((s) => s.containerIds.every((id) => !open.has(id)) && demo.charges.some((c) => c.shipmentId===s.id && !c.invoicedToCustomerAt))!;
+    const before=ok(await h.getContainerLedger({ shipmentId: closed.id }, admin));
+    expect([before.state, before.billing]).toEqual(['READY_TO_BILL', undefined]);
+    const r=ok(await h.setWorkflowState({ shipmentId: closed.id, state: 'READY_TO_BILL' }, admin));
+    expect(r.billing?.snapshot.version).toBe(1);
+  });
+});

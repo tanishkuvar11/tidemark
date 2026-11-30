@@ -284,6 +284,12 @@ export async function listJiraProjects(ctx: Ctx): Promise<JiraProjectOption[]> {
 export async function setWorkflowState(ctx: Ctx, input: { shipmentId: string; state: WorkflowState }): Promise<IssueLink | { shipmentId: string; state: WorkflowState }> {
   const shipment=await ctx.repo.shipments.get(input.shipmentId);
   if(!shipment) throw notFound(`Shipment ${input.shipmentId}`);
+  if(input.state==='READY_TO_BILL') {
+    // Billing freezes the ledger: never while a clock is still running.
+    const open=new Set(await ctx.repo.openContainerIds());
+    const out=shipment.containerIds.filter((id) => open.has(id));
+    if(out.length) throw new ServiceError('CONFLICT', `${out.length===1 ? `Container ${out[0]} is` : `${out.length} containers are`} still out, so the charges are still running. Mark ready to bill once every container is returned.`);
+  }
   const link=await ctx.repo.issueLinks.get(input.shipmentId);
   if(!link) {
     await ctx.repo.setMeta(`state:${input.shipmentId}`, input.state);

@@ -69,6 +69,9 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
   const fleet=mixedTypes ? `${data.containers.length} containers` : `${data.containers.length}×${types[0] ?? ''}`;
   const currency=cmp?.gap.currency ?? 'INR';
   const running=data.containers.some((c) => c.gap.lineLedger.charges.some((ch) => ch.status==='RUNNING'));
+  // Ready to bill = every clock stopped and nothing frozen yet. A closed, uninvoiced shipment derives to
+  // READY_TO_BILL before anyone has frozen it, so the state label alone cannot decide (bug-001).
+  const canMarkReady=!running && !data.billing && (data.state==='RUNNING' || data.state==='READY_TO_BILL');
 
   if(!cmp) return <EmptyState title="This shipment has no containers yet" />;
 
@@ -193,7 +196,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
       <section className="tm-card tm-stack">
         <div className="tm-row">
           <h2 className="tm-h2 tm-grow">Actions</h2>
-          <Button appearance="primary" onClick={markReady} disabled={busy!==null || running || data.state!=='RUNNING'} title={running ? 'Some clocks are still running' : data.state!=='RUNNING' ? `Already ${WORKFLOW_LABEL[data.state]}` : undefined} testId="mark-ready">
+          <Button appearance="primary" onClick={markReady} disabled={busy!==null || !canMarkReady} title={running ? 'Some clocks are still running' : !canMarkReady ? (data.billing ? `Frozen as billing snapshot v${data.billing.version}` : `Already ${WORKFLOW_LABEL[data.state]}`) : undefined} testId="mark-ready">
             Mark ready to bill
           </Button>
           <Button onClick={() => setEventOpen(true)} disabled={busy!==null} testId="event-open">

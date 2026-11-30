@@ -132,11 +132,21 @@ test.describe('interactions', () => {
     await expect(page.getByRole('table', { name: 'Disputes on this container' })).toContainText('Truck strike');
   });
 
-  test('ledger: mark ready to bill updates the state chip', async ({ page }) => {
-    const running=demo.shipments.find((s) => demo.containers.filter((c) => c.shipmentId===s.id).every((c) => demo.events.some((e) => e.containerId===c.id && e.kind==='GATE_IN_EMPTY')) && demo.charges.some((ch) => ch.shipmentId===s.id && !ch.invoicedToCustomerAt));
-    test.skip(!running, 'no closed, unbilled shipment in the demo');
-    await page.goto(`/?surface=ledger&issue=TDM-${demo.shipments.indexOf(running!) + 1}`);
-    await expect(page.getByTestId('state')).toBeVisible();
+  // bug-001: this test used to skip when no shipment qualified, and never clicked the button.
+  test('bug-001 ledger: mark ready to bill moves the state chip and freezes billing snapshot v1', async ({ page }) => {
+    // A shipment whose containers are all returned (clocks stopped) and not yet invoiced: state RUNNING.
+    const ready=demo.shipments.find((s) => demo.containers.filter((c) => c.shipmentId===s.id).every((c) => demo.events.some((e) => e.containerId===c.id && e.kind==='GATE_IN_EMPTY')) && demo.charges.some((ch) => ch.shipmentId===s.id && !ch.invoicedToCustomerAt));
+    expect(ready, 'the demo must contain a closed, uninvoiced shipment').toBeDefined();
+    await page.goto(`/?surface=ledger&issue=TDM-${demo.shipments.indexOf(ready!) + 1}`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(ready!.blNumber);
+    // Derived from the data (closed, not invoiced), but nothing frozen yet: the button must be usable.
+    await expect(page.getByTestId('state')).toHaveText('D&D: Ready to bill');
+    await expect(page.getByTestId('billing')).toContainText('Not frozen for billing yet');
+    await page.getByTestId('mark-ready').click();
+    await expect(page.getByText(/Marked ready to bill\. Billing snapshot v1 frozen/)).toBeVisible();
+    await expect(page.getByTestId('state')).toHaveText('D&D: Ready to bill');
+    await expect(page.getByTestId('billing')).toContainText('Billing snapshot v1');
+    await expect(page.getByTestId('mark-ready')).toBeDisabled();
   });
 
   test('simulator: editing customer free days changes the heatmap to the core-computed value', async ({ page }) => {
