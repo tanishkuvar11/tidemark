@@ -42,17 +42,23 @@ function heroCompare(d: DemoDataset) {
 
 describe('generateDemo', () => {
   it('passes every schema', () => {
-    for(const p of demo.ports) PortSchema.parse(p);
-    for(const h of demo.holidayCalendars) HolidayCalendarSchema.parse(h);
-    for(const l of demo.lines) LineSchema.parse(l);
-    for(const c of demo.customers) CustomerSchema.parse(c);
-    for(const t of demo.terms) TermsSchema.parse(t);
-    for(const s of demo.shipments) ShipmentSchema.parse(s);
-    for(const c of demo.containers) ContainerSchema.parse(c);
-    for(const e of demo.events) ContainerEventSchema.parse(e);
-    for(const c of demo.charges) ContainerChargeSchema.parse(c);
-    for(const p of demo.payments) PaymentSchema.parse(p);
-    for(const d of demo.disputes) DisputeSchema.parse(d);
+    const groups: [string, { safeParse(v: unknown): { success: boolean } }, readonly unknown[]][]=[
+      ['ports', PortSchema, demo.ports],
+      ['holidayCalendars', HolidayCalendarSchema, demo.holidayCalendars],
+      ['lines', LineSchema, demo.lines],
+      ['customers', CustomerSchema, demo.customers],
+      ['terms', TermsSchema, demo.terms],
+      ['shipments', ShipmentSchema, demo.shipments],
+      ['containers', ContainerSchema, demo.containers],
+      ['events', ContainerEventSchema, demo.events],
+      ['charges', ContainerChargeSchema, demo.charges],
+      ['payments', PaymentSchema, demo.payments],
+      ['disputes', DisputeSchema, demo.disputes],
+    ];
+    for(const [name, schema, items] of groups) {
+      expect(items.length, name).toBeGreaterThan(0);
+      expect(items.filter((x) => !schema.safeParse(x).success), name).toEqual([]);
+    }
   });
 
   it('is deterministic and changes with the seed', () => {

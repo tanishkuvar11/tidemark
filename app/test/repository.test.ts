@@ -8,7 +8,7 @@ import { ENTITIES, ENTITY_KEYS } from '../src/storage/repository';
 describe('repository contract: MemoryRepository', () => {
   const repo=createMemoryRepository();
   it.each(REPOSITORY_CONTRACT.map((c) => [c.name, c] as const))('%s', async (_n, c) => {
-    await c.run(repo);
+    await expect(c.run(repo)).resolves.toBeUndefined();
   });
   it('runContract reports every case as passed', async () => {
     const res=await runContract(createMemoryRepository());
