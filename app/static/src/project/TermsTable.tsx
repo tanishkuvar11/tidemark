@@ -26,8 +26,9 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
   const cell=(side: Side, s: ChargeRule['scope'], render: (r: ChargeRule) => React.ReactNode) => {
     const t=side==='line' ? line : customer;
     const r=ruleOf(t, s);
-    if(t.mode==='AT_ACTUALS') return <td className="tm-subtlest">at actuals</td>;
-    return <td>{r ? render(r) : <span className="tm-subtlest">none</span>}</td>;
+    // Keyed here: cell() is what the per-side .map returns (bug-015: the key sat on the inner input).
+    if(t.mode==='AT_ACTUALS') return <td key={side} className="tm-subtlest">at actuals</td>;
+    return <td key={side}>{r ? render(r) : <span className="tm-subtlest">none</span>}</td>;
   };
   const mark=(d: boolean | undefined) => (d ? <span className="tm-visually-hidden"> (differs)</span> : null);
   const rowStyle=(d: boolean | undefined) => (d ? { background: 'var(--ds-background-warning, #fff7d6)' } : undefined);
