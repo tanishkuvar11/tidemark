@@ -76,7 +76,10 @@ export function HeatmapChart(props: {
       <svg
         viewBox={`0 0 ${W + 8} ${H}`}
         width={W + 8}
-        role="grid"
+        // A keyboard-driven chart, not a table: role "application" (grid would require row/gridcell
+        // children, bug-014). The focused cell is announced through the tooltip's role="status".
+        role="application"
+        aria-roledescription="heatmap"
         tabIndex={0}
         className="tm-focus"
         aria-label={`Gap heatmap. ${hm.stats.lossCells} of ${hm.stats.totalCells} scenarios lose money. Use arrow keys to explore, Enter to open a scenario.`}
