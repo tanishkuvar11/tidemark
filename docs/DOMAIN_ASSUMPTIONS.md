@@ -61,3 +61,8 @@ Every item below can be set per contract. The **default** is what Tidemark uses 
 | A28 | Is one JSM organization per customer company the right way to say which customer a portal user belongs to? | Yes | |
 | A29 | When a dispute is accepted, is the full disputed amount credited (no partial acceptance)? | Full credit; partial acceptance later if needed | |
 | A30 | Does a billing snapshot cover the customer-side ledger only (what the customer is invoiced), not the line's charges? | Customer side only | |
+| A31 | NEEDS EXPERT CONFIRMATION. When charges are in several currencies, should Exposure report in the currency most charges use and list the others separately (current), or convert everything at a set FX rate? | Most-used currency; others listed, never added | |
+| A32 | NEEDS EXPERT CONFIRMATION. Is ₹100 crore (1,000,000,000.00) a day a safe upper limit for any D&D rate? Higher rates are rejected. | Yes | |
+| A33 | NEEDS EXPERT CONFIRMATION. A rule with impossible numbers (e.g. negative free days) is skipped with a warning and the other rules still calculate. Should the whole ledger stop instead? | Skip that rule, warn | |
+| A34 | NEEDS EXPERT CONFIRMATION. If two people edit the same customer terms at once, the second save is refused and asked to reload (current), rather than merged. | Refuse and reload | |
+| A35 | NEEDS EXPERT CONFIRMATION. After a dispute is decided, may the customer dispute the same days again (e.g. with new evidence)? | Yes, once the earlier dispute is decided | |

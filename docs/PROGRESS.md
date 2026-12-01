@@ -150,3 +150,7 @@
 - The statement did not render: on the modern help center the portal home is a `help_center` page; added it to `pages`.
 - After raising a dispute the page jumped to the top: reloads swapped the content for a placeholder, and the refreshed list re-sorted, so scroll anchoring followed the moved rows. Reloads now refresh in place and rows keep their first order (D42).
 - No em dashes in user-visible text (owner's request).
+
+## 2026-11-30/12-01: debug and hardening pass
+16 bugs found and fixed, each with a regression test and its own commit (see `docs/DEBUG_REPORT.md`). New: differential oracle, 17 golden cases (58 total), metamorphic and fuzz tests, concurrency and idempotency tests, scale budgets at 2,200 containers, a browser sweep with axe-core and console checks, mutation testing. Deployed; live self-test 19/19 on Forge SQL; Jira matches the seed. Layers 0 to 5 re-tagged `layer-N-green-debugged`.
+

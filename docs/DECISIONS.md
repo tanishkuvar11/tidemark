@@ -173,3 +173,15 @@ Running containers have no `ContainerCharge` yet. A portal dispute on such a con
 
 ## D42. Refresh in place
 `useResolver().reload()` keeps showing the current data while the same query refreshes (`refreshing` flag); only a first load or a different query shows a placeholder. Jira and the portal size the iframe to its content, so a placeholder collapses the page and jumps it to the top. The portal statement also keeps the row order of its first load, because re-sorting after a refresh made the browser's scroll anchoring move the page.
+
+## D43. Atomic claims for racing requests
+Forge runs invocations in parallel, so read-then-write checks race (bugs 011 to 013). `Repository.claim(keys, owner)` is atomic: in Forge SQL one `INSERT ... ON DUPLICATE KEY UPDATE` on `tm_claims` (primary key `(ns, k)`), then a read-back; a claimer that finds any key owned by someone else deletes its own keys and fails. Disputes claim each day, a decision claims the move out of the current status, a terms save claims the move from its revision. Claims are taken just before the write and returned if it fails; decided disputes free their days.
+
+## D44. Batched reads
+Reads that cover many containers use `Collection.listIn(column, values)` (one query per 500 values) instead of one query per container (bugs 009, 010). Column names in filters are type-checked. Query budgets at 2,200 containers are unit-tested.
+
+## D45. The engine validates its own input
+`calculate` never throws: an invalid as-of or time zone gives an empty ledger with a warning; a rule with impossible numbers or unknown settings is skipped with `INVALID_RULE` (shared `ruleProblem`, also used by the heatmap). Rates are capped at 1e11 minor units in the engine and the schema so totals stay exact integers.
+
+## D46. Optimistic concurrency for terms
+Terms carry a `revision`. A save that names its base revision must match the stored one, and only one save can move on from each revision. Saves without a revision (imports) remain last-write-wins.
