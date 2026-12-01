@@ -140,6 +140,18 @@ describe('demo dataset hygiene', () => {
     expect(demo.containers.filter((c) => !isValidIso6346(c.id)).map((c) => c.id)).toEqual([]);
   });
 
+  it('bug-016 no build-plan wording (layer numbers) in user-facing text', () => {
+    const root=join(__dirname, '..', '..', '..');
+    const walk=(d: string): string[] => (statSync(d).isDirectory() ? readdirSync(d).flatMap((f) => walk(join(d, f))) : /\.(tsx?)$/.test(d) ? [d] : []);
+    const hits=[...walk(join(root, 'app/static/src')), ...walk(join(root, 'app/src'))].flatMap((f) =>
+      readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && /\bLayer [0-9]\b|\(L[0-9]\)/.test(l))
+        .map((l) => `${f.slice(root.length)}: ${l.trim().slice(0, 80)}`),
+    );
+    expect(hits).toEqual([]);
+  });
+
   it('no real carrier, retailer or terminal operator name appears in the seed, the UI or the docs', () => {
     const REAL=/\b(Maersk|Mediterranean Shipping|MSC Cruises|CMA CGM|COSCO|Hapag|Ocean Network Express|Evergreen Marine|Yang Ming|ZIM Integrated|Wan Hai|HMM|Pacific International Lines|Walmart|Amazon|Flipkart|Reliance|Tata|IKEA|Costco|Target Corp|Adani|DP World|APM Terminals|PSA International|Kuehne|DHL|DB Schenker|Expeditors)\b/;
     const root=join(__dirname, '..', '..', '..');

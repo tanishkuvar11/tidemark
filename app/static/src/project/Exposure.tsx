@@ -158,7 +158,7 @@ function ExposureBody(props: {
                   </button>
                 </div>
               )}
-              <span className="tm-subtlest">Daily, Tidemark comments on the shipment issue before free time runs out (Layer 5 adds customer notifications).</span>
+              <span className="tm-subtlest">Every day Tidemark comments on the shipment issue before free time runs out, and reminds the customer on their open portal request.</span>
             </>
           ) : (
             <>
