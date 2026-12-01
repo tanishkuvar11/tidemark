@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "outDir": "../dist/app", "rootDir": ".", "types": ["node"] },
-  "include": ["src", "test"],
+  "include": ["src", "test", "perf"],
   "references": [{ "path": "../packages/core" }, { "path": "../packages/contracts" }]
 }

@@ -10,6 +10,7 @@ export default defineConfig({
       // Timing budgets. `npm test` runs this project in its own vitest process after the others finish,
       // so the parallel test burst cannot skew the timing; coverage runs leave it out (D36).
       { test: { name: 'perf', root: 'packages/core', include: ['perf/**/*.perf.test.ts'] } },
+      { test: { name: 'perf-app', root: 'app', include: ['perf/**/*.perf.test.ts'], testTimeout: 300_000 } },
     ],
     coverage: {
       provider: 'v8',

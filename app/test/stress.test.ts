@@ -1,6 +1,7 @@
 // Scale (bug-009, bug-010): at about 2,200 containers, reads must stay inside Forge's 25 s resolver limit.
 // Query counts are deterministic and guard against N+1 regressions; time is estimated as
-// 2 x local compute (Forge CPUs can be slower) + 15 ms per storage query (Forge SQL round trip).
+// 2 x local compute + 15 ms per storage query; that timing check runs alone in perf/ (machine load
+// would skew it here). This file checks the deterministic part: query counts.
 import { describe, expect, it } from 'vitest';
 import { generateDemo } from '@tidemark/core';
 import type { CallContext } from '@tidemark/contracts';
@@ -30,7 +31,7 @@ function counting(repo: Repository) {
 type H=Record<string, (p: unknown, c?: CallContext) => Promise<{ ok: boolean; data?: unknown; error?: unknown }>>;
 
 describe('scale: about 2,200 containers', () => {
-  it('bug-009 bug-010 reads stay within query and time budgets', async () => {
+  it('bug-009 bug-010 reads stay within query budgets', async () => {
     const big=generateDemo({ shipments: 900 });
     const { repo, stats }=counting(createMemoryRepository('stress'));
     const jira=createFakeJira({ serviceDesks: [{ id: '1', projectKey: 'TCS', projectName: 'Tidemark Customer Service' }] });
@@ -71,7 +72,6 @@ describe('scale: about 2,200 containers', () => {
       report.push(`${name}: ${stats.q} queries, ${Math.round(ms)} ms local, est ${Math.round(est)} ms on Forge`);
       expect(r.ok, `${name} ${JSON.stringify(r.error)}`).toBe(true);
       expect(stats.q, `${name} queries`).toBeLessThanOrEqual(maxQueries);
-      expect(est, `${name} estimated Forge time`).toBeLessThan(20_000);
     }
     console.log(`[stress] ${big.containers.length} containers:\n  ${report.join('\n  ')}`);
   }, 300_000);
