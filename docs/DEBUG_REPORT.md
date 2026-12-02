@@ -75,7 +75,7 @@ Infrastructure added by the fixes: `Repository.listIn` (one query per chunk, on 
 - **Metamorphic relations:** COMBINED equals DEMURRAGE plus DETENTION where mathematically equivalent; doubling rates doubles every full-day charge; a tier after the stay changes nothing; relabelling the container changes nothing; as-of a year after the return changes nothing.
 - **Receipts:** 1,000 random cases (over 10,000 receipts): chargeable days carry a tier and rate with an exact amount; free and excluded days are 0; explanations name the day and rate; clause references appear exactly when supplied; receipts, charges and ledger always add up.
 - **Bad input:** NaN, negative, fractional, infinite and oversized numbers, unknown enums, empty strings, invalid dates and zones: never a throw, NaN or negative amount (bug-004). Rates are capped at 1e11 minor units (₹100 crore a day), so any ledger total stays an exact integer.
-- **Mutation testing (Stryker, engine and calendar):** first run 81.4% (target 85%). Tests were added for the real gaps (warning texts, day counters, receipt fields, reasons, clause choice, validity boundaries, tie-breaks, epoch-day arithmetic 1600 to 2500). Final score: see Metrics. The remaining survivors are equivalent mutants (for example a default that is always overwritten, an `{ zone: 'UTC' }` option on date-only strings, a `num===den` shortcut that gives the same amount) or wording-only changes in branches covered elsewhere.
+- **Mutation testing (Stryker, engine and calendar):** first run 81.4% (target 85%). Tests were added for the real gaps (warning texts, day counters, receipt fields, reasons, clause choice, validity boundaries, tie-breaks, epoch-day arithmetic 1600 to 2500). Final score: **93.7%** (calendar 94.8%, engine 93.2%; explain.ts 100%). The remaining survivors are equivalent mutants (for example a default that is always overwritten, an `{ zone: 'UTC' }` option on date-only strings, a `num===den` shortcut that gives the same amount) or wording-only changes in branches covered elsewhere.
 
 ## Phase 2: gap, attribution, exposure, seed
 
@@ -114,7 +114,7 @@ Snapshot hashes change when and only when content changes; illegal dispute trans
 | Oracle cases per run | 0 | 3,060 (+ 1,000 receipt and 1,500 mix samples) |
 | Coverage (core, lines) | 99.4% | see `npm run test:coverage` (thresholds enforced) |
 | Coverage (app) | not measured | services, resolvers, storage, Jira adapter enforced (90% lines) |
-| Mutation score, engine + calendar | not measured | 81.4% first run; final: MUTATION_FINAL |
+| Mutation score, engine + calendar | not measured | 81.4% first run; **93.7% final** (877 killed, 3 timeouts, 59 survived; every file 91% or more) |
 | axe serious/critical violations | not measured | 0 (after bug-014) |
 | Console errors and React warnings | not measured | 0 (after bug-015) |
 
