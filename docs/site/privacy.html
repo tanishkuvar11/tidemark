@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidemark privacy policy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a formal, plain policy memo; black on white, careful tables.
+   IDEA: a well-set terms sheet from a freight forwarder's contract pack.
+   PICTURE: the one summary box of what leaves the site (nothing) stands in for a graphic.
+   COLOUR and TYPE: white ground, ink #121212, red #e3120b tab, slate #2e6f8e links; Source Serif 4 headings, Inter text.
+   LAYOUT: single 720px column, red tab top left, rules between sections, tables that stack on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--muted:light-dark(#4a5359,#a9b6bd);--rule:light-dark(#d9dee1,#2a3a42);--panel:light-dark(#e3ecf0,#17252c);--red:#e3120b;--link:light-dark(#2e6f8e,#7fc0dd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px) 64px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:4px 10px;margin-bottom:18px}
+h1{font:600 clamp(32px,5vw,44px)/1.08 "Source Serif 4",Georgia,serif;margin:0 0 12px;text-wrap:balance}
+h2{font:600 24px/1.2 "Source Serif 4",Georgia,serif;margin:40px 0 10px;padding-top:24px;border-top:1px solid var(--rule)}
+p,li{max-width:68ch}
+.lede{font-size:18px;color:var(--muted);margin:0 0 24px}
+.box{background:var(--panel);padding:18px 20px;margin:24px 0}
+.box strong{display:block;font:600 20px/1.3 "Source Serif 4",Georgia,serif;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:14px}
+code{font-size:14px;overflow-wrap:anywhere}
+a{color:var(--link)}
+.meta{font-size:14px;color:var(--muted);margin-top:40px;border-top:1px solid var(--rule);padding-top:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<main>
+<span class="tab">Tidemark for Jira</span>
+<h1>Privacy policy</h1>
+<p class="lede">Tidemark is a Forge app for Jira and Jira Service Management that explains demurrage and detention charges day by day. This page says what it stores, where, and why.</p>
+
+<div class="box">
+<strong>No data leaves your Atlassian site.</strong>
+Tidemark runs entirely on Atlassian's Forge platform. It calls no service outside Atlassian, has no remote backend, and stores no personal data in its own storage.
+</div>
+
+<h2>What is stored, where, and why</h2>
+<table class="stack">
+<thead><tr><th>Where</th><th>What</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Forge app storage on your site (Forge SQL)</td><td>Ports, holiday calendars, shipping lines and customers (company names), D&amp;D terms, shipments, containers, container events (gate times with notes), charges, payments, disputes (days, reason, request key, decision note), billing snapshots, links to Jira issues, and app settings</td><td>The working data for the calculations</td></tr>
+<tr><td>Jira issues on your site</td><td>One issue per shipment: summary, labels, a link property, and comments such as early warnings and dispute notes</td><td>So your team works on shipments where it already works</td></tr>
+<tr><td>Jira Service Management on your site</td><td>One organization per customer, dispute requests, and replies on them</td><td>Customers see their own statement and disputes in your portal</td></tr>
+<tr><td>Teamwork Graph on your site, only after an admin connects it</td><td>Metadata only: bill of lading, customer and line names, port, vessel and voyage, container numbers and type, D&amp;D status, and a link to the Jira issue</td><td>So Rovo Search, Rovo Chat and Smart Links can find shipments</td></tr>
+<tr><td>Forge logs</td><td>Operational lines such as sync counts and errors; no amounts, terms or personal data</td><td>Troubleshooting</td></tr>
+</tbody>
+</table>
+
+<h2>Personal data</h2>
+<p>Tidemark stores no Atlassian account IDs, names or email addresses. Jira Service Management records who raised each portal request on the request itself. Which customer a portal user belongs to is read from their JSM organization on every call and never copied. Customers and shipping lines are companies. Free-text fields (dispute reasons, event notes, decision notes) hold what people type into them.</p>
+
+<h2>Why the graph holds only metadata</h2>
+<p>Teamwork Graph records are visible to everyone on the site and can be read by Rovo. Negotiated rates, line costs and margins are commercially sensitive, so nothing with money in it is published. Each record is built from an allowlist of fields, and a second check refuses any record that mentions an amount, rate, currency or margin.</p>
+
+<h2>Customers see only their own data</h2>
+<p>The portal runs as a separate Forge function that can only return the customer's own shipments, days and totals. It identifies the customer from their JSM organization, never from what the browser sends. The operations functions refuse portal accounts, even when called directly.</p>
+
+<h2>Permissions</h2>
+<p>Tidemark asks for the narrowest stable permission Atlassian offers for each call it makes:</p>
+<table class="stack">
+<thead><tr><th>Permission</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td><code>storage:app</code></td><td>The app's own storage</td></tr>
+<tr><td><code>read:jira-work</code></td><td>Reading projects, issue types and issue properties; finding Tidemark's issues</td></tr>
+<tr><td><code>write:jira-work</code></td><td>Creating shipment issues, setting labels and properties, adding comments</td></tr>
+<tr><td><code>manage:jira-configuration</code></td><td>Only to create the demo project in one click; without it, setup asks for an existing project</td></tr>
+<tr><td><code>read:servicedesk-request</code></td><td>Listing service spaces and request types</td></tr>
+<tr><td><code>write:servicedesk-request</code></td><td>Raising dispute requests and posting replies</td></tr>
+<tr><td><code>manage:servicedesk-customer</code></td><td>Creating customer organizations and looking up a portal user's organizations</td></tr>
+<tr><td><code>read:object:jira</code>, <code>write:object:jira</code>, <code>delete:object:jira</code></td><td>Publishing, reading back and removing the Teamwork Graph metadata records</td></tr>
+</tbody>
+</table>
+
+<h2>Removing data</h2>
+<ul>
+<li><strong>Setup, Remove demo data</strong> deletes Tidemark's stored rows and its Teamwork Graph records. Jira issues and service requests stay, because they belong to your site; an admin can delete them.</li>
+<li><strong>Uninstalling</strong> the app: Atlassian keeps app storage for a retention period after uninstall, then deletes it, under its hosted storage data lifecycle.</li>
+</ul>
+
+<h2>A note on the self-test</h2>
+<p>The app includes a token-protected web trigger that runs a self-test on a separate test dataset and returns only pass or fail lines. It never returns your data. Because Forge treats any web trigger as a possible outbound path, the app does not carry Atlassian's "Runs on Atlassian" badge.</p>
+
+<h2>Questions and support</h2>
+<p>Tidemark is a hackathon entry, not a commercial product, and has no support desk. Questions about the app can be asked on its Codegeist 2026 project page on Devpost.</p>
+
+<p class="meta">Tidemark is an entry in Atlassian Codegeist 2026. All names in its demo data are fictional. Last updated 3 December 2026.</p>
+</main>
+</body>
+</html>

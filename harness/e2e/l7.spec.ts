@@ -199,3 +199,22 @@ test.describe('accessibility', () => {
     expect(labels.some((l) => /, not counted(,|$)/.test(l))).toBe(false);
   });
 });
+
+test.describe('first run: the hero story in five clicks or fewer', () => {
+  test('from an empty install: Load demo data, then Open the ledger shows the hero shipment (2 clicks in the app)', async ({ page }) => {
+    await page.goto('/?surface=project&data=empty');
+    await page.getByTestId('load-demo').click(); // click 3 (after opening the space and the Tidemark tab)
+    await expect(page.getByTestId('tour')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('open-ledger').click(); // click 4
+    const ledger=page.getByTestId('ledger');
+    await expect(ledger).toBeVisible();
+    await expect(ledger).toContainText('MRDN-NSA-24117');
+    await expect(page.getByTestId('strips')).toBeVisible();
+    await expect(page.getByTestId('tab-ledger')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the Evidence Ledger tab before any data points to Setup', async ({ page }) => {
+    await page.goto('/?surface=project&tab=ledger&data=empty');
+    await expect(page.getByTestId('empty')).toContainText('Load the demo');
+  });
+});

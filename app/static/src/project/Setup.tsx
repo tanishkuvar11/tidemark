@@ -5,7 +5,7 @@ import { openIssue } from '../shared/nav';
 import { Button, ErrorBlock, LoadingBlock, Lozenge, Message, Modal, Select, useResolver } from '../shared/ui';
 import { GraphSetupCard, PortalSetupCard, WarningsCard } from './Operations';
 
-export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure') => void; onLoaded: () => void }) {
+export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'ledger' | 'exposure') => void; onLoaded: () => void }) {
   const status=useResolver<SetupStatus>('setupStatus', {});
   const [running, setRunning]=useState(false);
   const [result, setResult]=useState<BootstrapDemoResponse | null>(null);
@@ -144,12 +144,13 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'exposure'
             </li>
             <li>
               <strong>Evidence Ledger.</strong> Every charged day on BL MRDN-NSA-24117 with its receipt, and a &ldquo;Why?&rdquo; that explains the ₹58,500 loss.{' '}
-              {s.heroIssueKey ? (
+              <Button appearance="primary" onClick={() => onGo('ledger')} testId="open-ledger">
+                Open the ledger
+              </Button>
+              {s.heroIssueKey && (
                 <Button appearance="subtle" onClick={() => openIssue(s.heroIssueKey as string)} testId="open-hero">
-                  Open {s.heroIssueKey}
+                  Open {s.heroIssueKey} in Jira
                 </Button>
-              ) : (
-                <span className="tm-subtlest">(link the demo to Jira to open it)</span>
               )}
             </li>
             <li>

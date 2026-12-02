@@ -20,8 +20,9 @@ const VIEWS: [string, string][]=[
   ['portal-statement', '/?surface=portal'],
   ['portal-request', '/?surface=portal&scenario=rejected&request=TDMS-1'],
   ['ledger-billed', '/?surface=ledger&scenario=billed'],
+  ['project-ledger', '/?surface=project&tab=ledger'],
 ];
-const READY: Record<string, string>={ ledger: 'ledger', simulator: 'heatmap', exposure: 'exposure', setup: 'setup', 'portal-statement': 'statement', 'portal-request': 'portal-ledger', 'ledger-billed': 'billing' };
+const READY: Record<string, string>={ ledger: 'ledger', simulator: 'heatmap', exposure: 'exposure', setup: 'setup', 'portal-statement': 'statement', 'portal-request': 'portal-ledger', 'ledger-billed': 'billing', 'project-ledger': 'ledger' };
 
 /** Records console errors and React warnings for the whole page life. */
 function watchConsole(page: Page): string[] {

@@ -292,8 +292,8 @@ export function CorrectEventModal({ cmp, timeZone, onClose, onDone }: { cmp: Con
 }
 
 /** What Teamwork Graph holds for this shipment, read back from the graph (metadata only). */
-export function GraphCard() {
-  const { state }=useResolver<GraphRecordResponse>('graphRecord', {});
+export function GraphCard({ shipmentId }: { shipmentId: string }) {
+  const { state }=useResolver<GraphRecordResponse>('graphRecord', { shipmentId });
   if(state.kind!=='ok' || !state.data.connected) return null;
   const r=state.data;
   return (

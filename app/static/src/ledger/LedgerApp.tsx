@@ -33,8 +33,9 @@ function combine(list: ContainerComparison[]): Attribution | null {
   return { ...first, gapMinor: withA.reduce((s, c) => s + (c.attribution?.gapMinor ?? 0), 0), contributions, exact: [], evaluations: 0 };
 }
 
-export function LedgerApp() {
-  const { state, reload }=useResolver<LedgerResponse>('getContainerLedger', {});
+/** The ledger of the shipment on this issue, or of `shipmentId` when shown outside an issue (the project page). */
+export function LedgerApp({ shipmentId }: { shipmentId?: string }={}) {
+  const { state, reload }=useResolver<LedgerResponse>('getContainerLedger', shipmentId ? { shipmentId } : {});
   if(state.kind==='loading') return <LoadingBlock label="Loading the evidence ledger" />;
   if(state.kind==='error') {
     if(state.code==='NOT_FOUND') {
@@ -48,6 +49,7 @@ export function LedgerApp() {
   }
   return <Ledger data={state.data} reload={reload} />;
 }
+
 
 function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) {
   const [containerId, setContainerId]=useState(data.containers[0]?.container.id ?? '');
@@ -156,7 +158,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
         }}
       />
 
-      <GraphCard />
+      <GraphCard shipmentId={data.shipment.id} />
 
       <section className="tm-card tm-stack">
         <div className="tm-tabs tm-tabs--inline" role="tablist" aria-label="Containers">
