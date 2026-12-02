@@ -169,3 +169,14 @@
 | Connector connected by the owner | done (Atlassian Administration, Connections) |
 | Live write | pass: connection CREATED, 130 of 130 records accepted, 0 rejected (forge logs) |
 | Live read back | pass: self-test reads the hero record and 3/3 containers from Teamwork Graph (20/20 checks); search index status NOT_INDEXED right after ingestion (indexing is asynchronous) |
+
+## L7 (in progress, 3 Dec 2026)
+
+| Item | Status |
+|---|---|
+| Robustness: empty states, inline terms validation, 2,200 containers, timeouts, graph/JSM outages | Done. Every screen ready in 0.1 to 0.5 s after the data is stored (harness `scale=big`); listEarlyWarnings 7.0 s to 0.31 s, portalShipments 2.5 s to 0.21 s (exact time-zone caches); bug-017 (silent 30-row cut) fixed with paging |
+| Accessibility | Done. Day strips: one tab stop per strip with arrows, Home and End; reasons in labels; tier 2 contrast 3.3 to 5.3:1; axe clean in both themes |
+| Security and privacy | Done. `docs/PRIVACY.md`; scopes checked against the OpenAPI specs (D48); not eligible for Runs on Atlassian because of the self-test web trigger (D49) |
+| Production deploy | Done: v2.0.0 with its own encrypted self-test token |
+| Sharing link, fresh-site install, first-run timing | Waiting on HUMAN_TODO 11 to 13 |
+| Tests | 441 unit and integration + 2 perf, 93 browser; dev self-test 20/20 |
