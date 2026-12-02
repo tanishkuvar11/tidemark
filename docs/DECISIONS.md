@@ -220,3 +220,13 @@ trigger is the token-protected self-test (D36). It is how the contract suite run
 Teamwork Graph write and read-back were verified, so it stays for Codegeist. The badge is for Marketplace listings
 and is not a Codegeist requirement. Before a Marketplace listing: move the self-test to a separate app or a
 development-only branch of the manifest, then re-run `forge eligibility`.
+
+## D50. Store no Atlassian account IDs (L7)
+
+The sharing form asks "Does your app store personal data?" (Yes if the app stores user references such as account
+IDs). Tidemark wrote two: `raisedByAccountId` on portal disputes and `createdBy` on billing snapshots. Nothing read
+either back. JSM already records the reporter of each dispute request, and the snapshot hash never covered
+`createdBy`. Both writes are removed, so the honest answer is **No**. The schema still accepts the old field so
+earlier rows parse. Test: `l5.test.ts` D50 (no caller account ID in any table or setting after a full portal
+dispute, decision and billing snapshot). Expected-value change: the billing snapshot no longer has
+`createdBy: 'acc-admin'`.

@@ -46,7 +46,9 @@ describe('billing snapshots (Ops -> Billing)', () => {
   it('"Mark ready to bill" freezes version 1; freezing again without changes adds nothing', async () => {
     const { h }=await world({ link: false });
     const r=ok(await h.setWorkflowState({ shipmentId: hero.id, state: 'READY_TO_BILL' }, admin));
-    expect(r.billing).toMatchObject({ created: true, snapshot: { version: 1, reason: 'Marked ready to bill', createdBy: 'acc-admin', content: { totalMinor: 8_700_000 } } });
+    expect(r.billing).toMatchObject({ created: true, snapshot: { version: 1, reason: 'Marked ready to bill', content: { totalMinor: 8_700_000 } } });
+    // D50: Tidemark stores no Atlassian account IDs (was createdBy: 'acc-admin').
+    expect(r.billing?.snapshot).not.toHaveProperty('createdBy');
     expect(ok(await h.freezeSnapshot({ shipmentId: hero.id }, admin)).created).toBe(false);
     const ledger=ok(await h.getContainerLedger({ shipmentId: hero.id }, admin));
     expect(ledger.billing).toMatchObject({ version: 1, matchesLatest: true, totalMinor: 8_700_000 });
@@ -320,5 +322,24 @@ describe('bug-001: "Mark ready to bill" on real (derived) states', () => {
     expect([before.state, before.billing]).toEqual(['READY_TO_BILL', undefined]);
     const r=ok(await h.setWorkflowState({ shipmentId: closed.id, state: 'READY_TO_BILL' }, admin));
     expect(r.billing?.snapshot.version).toBe(1);
+  });
+});
+
+describe('D50: no Atlassian account IDs in app storage', () => {
+  it('after a portal dispute, its decision and a billing snapshot, no stored row holds a caller account ID', async () => {
+    const w=await withPortal();
+    ok(await w.h.setWorkflowState({ shipmentId: hero.id, state: 'READY_TO_BILL' }, admin));
+    const hp=w.asCustomer(brt);
+    const view=ok(await hp.portalLedger({ shipmentId: hero.id }, brt));
+    const c=view.containers.find((x) => view.disputableContainerIds.includes(x.containerId))!;
+    const days=c.days.filter((d) => d.amountMinor>0).slice(-1).map((d) => d.date);
+    const r=ok(await hp.portalRaiseDispute({ containerId: c.containerId, days, reason: 'Depot closed.' }, brt));
+    ok(await w.h.resolveDispute({ disputeId: r.dispute.id, status: 'REJECTED', note: 'Depot was open.' }, admin));
+    const tables=['ports', 'holidayCalendars', 'lines', 'customers', 'terms', 'shipments', 'containers', 'events', 'charges', 'payments', 'disputes', 'issueLinks', 'snapshots'] as const;
+    const rows=await Promise.all(tables.map((t) => w.repo[t].list()));
+    const metas=await Promise.all(['demo', 'portal', 'graphConnection', 'graphSync', 'warnings:posted'].map((k) => w.repo.getMeta(k)));
+    const dump=JSON.stringify([rows, metas]);
+    expect(dump).toContain(r.dispute.id);
+    for(const id of [admin.accountId!, brt.accountId!]) expect(dump).not.toContain(id);
   });
 });

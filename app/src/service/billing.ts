@@ -49,7 +49,6 @@ export async function freezeSnapshot(ctx: Ctx, input: { shipmentId: string; reas
   const r=nextSnapshot(prev, snapshotContent(shipment, views), {
     id: `SNAP-${shipment.id}-v${(prev?.version ?? 0) + 1}`,
     createdAt: ctx.now(),
-    ...(ctx.call?.accountId ? { createdBy: ctx.call.accountId } : {}),
     reason: input.reason ?? 'Frozen for billing',
     asOf,
   });

@@ -630,7 +630,6 @@ export async function raiseDispute(ctx: Ctx, input: { chargeId: string; days: st
     history: [{ status: 'OPEN', at: now }],
     origin: input.origin ?? 'OPS',
     ...(input.requestKey ? { requestKey: input.requestKey } : {}),
-    ...(ctx.call?.accountId ? { raisedByAccountId: ctx.call.accountId } : {}),
   };
   try {
     await ctx.repo.disputes.upsert([dispute]);

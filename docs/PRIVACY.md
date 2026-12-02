@@ -13,7 +13,7 @@ requires a secret token, and it never returns customer data (DECISIONS D49).
 | Where | What | Why |
 |---|---|---|
 | **Forge SQL** (app storage on the site; tables `tm_*`) | Ports, holiday calendars, shipping lines, customers (company names), D&D terms, shipments, containers, container events (gate-in/out times with notes), charges, payments, disputes, billing snapshots, issue links, small settings (`tm_meta`), short-lived locks (`tm_claims`) | Working data for the calculations. Money is in integer minor units. Every row is namespaced, so the self-test never touches real data. |
-| **Disputes** (Forge SQL) | The Atlassian account ID of a portal customer who raised a dispute (`raisedByAccountId`), the reason they typed, the request key, and the decision note | To show who raised it and to post the decision back to the right request. No names or email addresses are stored. |
+| **Disputes** (Forge SQL) | The days disputed, the reason the customer typed, the JSM request key, and the decision note | To post the decision back to the right request. |
 | **Jira issues** (the site's Jira) | One issue per shipment: summary, labels, an issue property linking it to the Tidemark shipment, and comments (early warnings, dispute notes) | So the team works on shipments in Jira, where they already are. |
 | **Jira Service Management** | One organization per customer, dispute requests, and replies on those requests | Customers see their own statement and disputes in the portal. Membership of an organization decides which customer a portal user is. |
 | **Teamwork Graph** (the site's graph, only after an admin connects the connector) | Metadata only: bill of lading, customer and line names, port, vessel and voyage, container numbers and type, D&D status, and a link to the Jira issue | So Rovo Search, Rovo Chat and Smart Links can find shipments. See below. |
@@ -55,6 +55,14 @@ Tidemark makes (checked against the published OpenAPI specs; see DECISIONS D48).
 | `write:servicedesk-request` | Raise dispute requests and post replies |
 | `manage:servicedesk-customer` | Create customer organizations, add them to the service space, add users, look up a portal user's organizations |
 | `read:object:jira`, `write:object:jira`, `delete:object:jira` | Teamwork Graph: publish, read back and remove the metadata records |
+
+## Personal data
+
+Tidemark stores **no personal data** in app storage: no Atlassian account IDs, names or email addresses (DECISIONS D50).
+Who raised a portal dispute is recorded by Jira Service Management on the request itself. Which customer a portal user
+belongs to is read live from their JSM organization on every call and never copied. Customers and lines are companies.
+The free-text fields (dispute reasons, event notes, decision notes) hold whatever people type; the screens ask for
+operational facts.
 
 ## Removing data
 

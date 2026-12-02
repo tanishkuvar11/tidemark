@@ -218,6 +218,7 @@ export const DisputeSchema=z.object({
   origin: z.enum(['OPS', 'PORTAL']).optional(),
   /** The JSM customer request that carries the conversation with the customer, if any. */
   requestKey: z.string().optional(),
+  /** No longer written (D50: Tidemark stores no Atlassian account IDs); kept so older rows still parse. */
   raisedByAccountId: z.string().optional(),
   /** The reply sent to the customer when the dispute was decided. */
   reply: z.string().optional(),
