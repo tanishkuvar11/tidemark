@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { ChargeRule, Terms } from '@tidemark/core';
-import { Message } from '../shared/ui';
+import { Message, money } from '../shared/ui';
 
 const SCOPES: ChargeRule['scope'][]=['DEMURRAGE', 'DETENTION', 'COMBINED'];
 const SCOPE_LABEL: Record<ChargeRule['scope'], string>={ DEMURRAGE: 'Demurrage', DETENTION: 'Detention', COMBINED: 'Combined D&D' };
@@ -10,7 +11,7 @@ type Side='line' | 'customer';
  * Two-column terms editor: one row per field, Line on the left and Customer on the right, so every
  * difference is visible at a glance. Edits update the working copy; the heatmap recomputes instantly.
  */
-export function TermsTable(props: { line: Terms; customer: Terms; type: string; lineReason: string; customerReason: string; onChange: (side: Side, t: Terms) => void }) {
+export function TermsTable(props: { line: Terms; customer: Terms; type: string; lineReason: string; customerReason: string; onChange: (side: Side, t: Terms) => void; onValidity?: (fieldId: string, ok: boolean) => void }) {
   const { line, customer, type }=props;
   const scopes=SCOPES.filter((s) => line.rules.some((r) => r.scope===s) || customer.rules.some((r) => r.scope===s));
   const ruleOf=(t: Terms, s: ChargeRule['scope']) => t.rules.find((r) => r.scope===s);
@@ -75,17 +76,17 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
               <td className="tm-label">Free days{mark(differs(s, (r) => r.freeDays))}</td>
               {(['line', 'customer'] as const).map((side) =>
                 cell(side, s, (r) => (
-                  <input
+                  <NumField
                     key={side}
-                    aria-label={`${side} ${SCOPE_LABEL[s]} free days`}
-                    className="tm-input tm-num"
-                    style={{ width: 64 }}
-                    type="number"
-                    min={0}
-                    max={60}
+                    label={`${side} ${SCOPE_LABEL[s]} free days`}
+                    width={64}
                     value={r.freeDays}
-                    onChange={(e) => set(side, s, { ...r, freeDays: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })}
-                    data-testid={id(side, s, 'free')}
+                    max={MAX_FREE_DAYS}
+                    decimals={0}
+                    describe={(v) => String(v)}
+                    onValid={(v) => set(side, s, { ...r, freeDays: v })}
+                    onValidity={props.onValidity}
+                    testId={id(side, s, 'free')}
                   />
                 )),
               )}
@@ -125,26 +126,24 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
                         if(t.toDay!==null && t.toDay<from) return null;
                         const range=t.toDay===null ? `day ${from}+` : from===t.toDay ? `day ${from}` : `days ${from}–${t.toDay}`;
                         return (
-                          <label key={ti} className="tm-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                            <input
-                              className="tm-input tm-num"
-                              style={{ width: 84 }}
-                              type="number"
-                              min={0}
+                          <div key={ti} className="tm-row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                            <NumField
+                              label={`${side} ${SCOPE_LABEL[s]} rate ${range}`}
+                              width={84}
+                              scale={100}
                               step={50}
-                              value={t.ratePerDayMinor / 100}
-                              aria-label={`${side} ${SCOPE_LABEL[s]} rate ${range}`}
-                              onChange={(e) => {
-                                // Same cap as the engine and schema (1e11 minor units): bigger rates would be skipped (bug-005).
-                                const rate=Math.min(1e11, Math.max(0, Math.round((Number(e.target.value) || 0) * 100)));
-                                set(side, s, { ...r, tiersByContainerType: { ...r.tiersByContainerType, [type]: tiers.map((x, k) => (k===ti ? { ...x, ratePerDayMinor: rate } : x)) } });
-                              }}
-                              data-testid={id(side, s, `rate-${ti}`)}
+                              value={t.ratePerDayMinor}
+                              max={MAX_RATE_MINOR}
+                              decimals={2}
+                              describe={(v) => money(v)}
+                              onValid={(rate) => set(side, s, { ...r, tiersByContainerType: { ...r.tiersByContainerType, [type]: tiers.map((x, k) => (k===ti ? { ...x, ratePerDayMinor: rate } : x)) } })}
+                              onValidity={props.onValidity}
+                              testId={id(side, s, `rate-${ti}`)}
                             />
-                            <span className="tm-subtlest" style={{ whiteSpace: 'nowrap' }}>
+                            <span className="tm-subtlest" style={{ whiteSpace: 'nowrap', paddingTop: 6 }}>
                               {range}
                             </span>
-                          </label>
+                          </div>
                         );
                       })}
                     </div>
@@ -157,4 +156,72 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
       </table>
     </section>
   );
+}
+
+/** Editor limits. Free days: a year is far beyond any real contract (the engine accepts up to 3,660). Rates: the
+ * engine and schema cap of 1e11 minor units a day (bug-005), shown as ₹1,00,00,00,000. */
+const MAX_FREE_DAYS=365;
+const MAX_RATE_MINOR=100_000_000_000;
+
+/**
+ * A number input with inline validation (L7). It keeps what the user typed; only valid values reach the
+ * terms, so the loss map keeps the last valid value while the field explains what is wrong. Values are
+ * whole minor units: `scale` is how many make one displayed unit (100 paise to the rupee).
+ */
+function NumField(props: { label: string; value: number; max: number; decimals: number; scale?: number; step?: number; width: number; describe: (v: number) => string; onValid: (v: number) => void; onValidity?: ((fieldId: string, ok: boolean) => void) | undefined; testId: string }) {
+  const scale=props.scale ?? 1;
+  const { value, max, decimals, describe, onValidity, testId }=props;
+  const [text, setText]=useState(() => String(value / scale));
+  const problem=numProblem(text, decimals, scale, max, describe);
+  // A value changed from outside (Fix the quote, a reload) replaces whatever was typed.
+  useEffect(() => {
+    setText((t) => (numProblem(t, decimals, scale, max, describe)===null && Math.round(Number(t) * scale)===value ? t : String(value / scale)));
+    // Only an outside change of the value matters here; the limits are fixed per field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  useEffect(() => {
+    onValidity?.(testId, problem===null);
+  }, [onValidity, testId, problem]);
+  useEffect(() => () => onValidity?.(testId, true), [onValidity, testId]);
+  const errorId=`${testId}-error`;
+  return (
+    <div className="tm-stack" style={{ gap: 2 }}>
+      <input
+        aria-label={props.label}
+        className="tm-input tm-num"
+        style={{ width: props.width, ...(problem ? { borderColor: 'var(--ds-border-danger, #e2483d)' } : {}) }}
+        type="number"
+        min={0}
+        max={max / scale}
+        step={props.step ?? 1}
+        value={text}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? errorId : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          if(numProblem(e.target.value, decimals, scale, max, describe)===null) props.onValid(Math.round(Number(e.target.value) * scale));
+        }}
+        data-testid={testId}
+      />
+      {problem && (
+        <span id={errorId} className="tm-field-error" data-testid={errorId}>
+          <span aria-hidden="true">⚠ </span>
+          {problem}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Why a typed value cannot be used, or null when it can. */
+export function numProblem(text: string, decimals: number, scale: number, max: number, describe: (v: number) => string): string | null {
+  const t=text.trim();
+  if(t==='') return 'Enter a number';
+  const v=Number(t);
+  if(!Number.isFinite(v)) return 'Enter a number';
+  if(v<0) return 'At least 0';
+  if(decimals===0 && !Number.isInteger(v)) return 'Whole days only';
+  if(decimals>0 && !Number.isInteger(Math.round(v * 10 ** decimals * 1e6) / 1e6)) return `Up to ${decimals} decimal places`;
+  if(Math.round(v * scale)>max) return `At most ${describe(max)}`;
+  return null;
 }

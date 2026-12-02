@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   attributeGap,
   compareTerms,
@@ -44,6 +44,18 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
   const [saveOpen, setSaveOpen]=useState(false);
   const [notice, setNotice]=useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const dirty=JSON.stringify(customer)!==JSON.stringify(normalizeTerms(inputs.customerTerms));
+  // Fields that currently hold a value that cannot be used (inline validation, L7).
+  const [invalid, setInvalid]=useState<ReadonlySet<string>>(new Set());
+  const [resets, setResets]=useState(0);
+  const onValidity=useCallback((fieldId: string, ok: boolean) => {
+    setInvalid((cur) => {
+      if(ok!==cur.has(fieldId)) return cur;
+      const next=new Set(cur);
+      if(ok) next.delete(fieldId);
+      else next.add(fieldId);
+      return next;
+    });
+  }, []);
   const dischargeAt=useMemo(() => {
     // A Monday 09:30 in the port's zone near the demo clock keeps the weekday pattern realistic.
     const d=new Date(`${inputs.asOf.slice(0, 10)}T00:00:00Z`);
@@ -112,14 +124,19 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
         <Select label="Port" value={inputs.port.code} options={inputs.options.ports.map((p) => ({ value: p.code, label: p.name }))} onChange={(v) => onSelect({ portCode: v })} testId="pick-port" />
         <Select label="Container type" value={type} options={KNOWN_CONTAINER_TYPES.map((t) => ({ value: t, label: t }))} onChange={setType} testId="pick-type" />
         <span className="tm-grow" />
-        <Button onClick={() => { setLine(normalizeTerms(inputs.lineTerms)); setCustomer(normalizeTerms(inputs.customerTerms)); }} disabled={!dirty && JSON.stringify(line)===JSON.stringify(normalizeTerms(inputs.lineTerms))}>
+        <Button onClick={() => { setLine(normalizeTerms(inputs.lineTerms)); setCustomer(normalizeTerms(inputs.customerTerms)); setResets((n) => n + 1); }} disabled={!dirty && invalid.size===0 && JSON.stringify(line)===JSON.stringify(normalizeTerms(inputs.lineTerms))}>
           Reset edits
         </Button>
-        <Button appearance="primary" onClick={() => setSaveOpen(true)} disabled={!dirty || customer.mode==='AT_ACTUALS'} testId="save-terms">
+        <Button appearance="primary" onClick={() => setSaveOpen(true)} disabled={!dirty || invalid.size>0 || customer.mode==='AT_ACTUALS'} testId="save-terms">
           Save as customer terms
         </Button>
       </div>
       {notice && <Message tone={notice.tone}>{notice.text}</Message>}
+      {invalid.size>0 && (
+        <Message tone="warning" testId="terms-invalid">
+          Fix the highlighted field{invalid.size===1 ? '' : 's'} in the terms below to save. The loss map uses the last valid value{invalid.size===1 ? '' : 's'}.
+        </Message>
+      )}
       {hm.invalidRules.length>0 && (
         <Message tone="warning" title="Some terms cannot be priced, so the loss map leaves them out" testId="invalid-rules">
           {hm.invalidRules.map((r, i) => (
@@ -131,7 +148,7 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
       )}
 
       <div className="tm-grid-2" style={{ gridTemplateColumns: 'minmax(420px, 520px) 1fr' }}>
-        <TermsTable line={line} customer={customer} type={type} lineReason={inputs.lineReason} customerReason={inputs.customerReason} onChange={(side, t) => (side==='line' ? setLine(t) : setCustomer(t))} />
+        <TermsTable key={resets} onValidity={onValidity} line={line} customer={customer} type={type} lineReason={inputs.lineReason} customerReason={inputs.customerReason} onChange={(side, t) => (side==='line' ? setLine(t) : setCustomer(t))} />
         <div className="tm-stack">
           <section className="tm-card tm-stack">
             <div className="tm-row">

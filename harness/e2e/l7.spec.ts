@@ -58,3 +58,41 @@ test.describe('large data (scale=big)', () => {
     });
   }
 });
+
+test.describe('inline validation of terms', () => {
+  test('a bad value is explained next to the field, keeps the last valid value, and blocks saving', async ({ page }) => {
+    await page.goto('/?surface=project&tab=simulator');
+    const free=page.getByTestId('editor-customer-DEMURRAGE-free');
+    await free.fill('4');
+    const before=await page.getByTestId('cell-12-14').getAttribute('data-gap');
+    await expect(page.getByTestId('save-terms')).toBeEnabled();
+    for(const [v, msg] of [['400', 'At most 365'], ['-2', 'At least 0'], ['2.5', 'Whole days only'], ['', 'Enter a number']] as const) {
+      await free.fill(v);
+      await expect(free).toHaveAttribute('aria-invalid', 'true');
+      const err=page.getByTestId('editor-customer-DEMURRAGE-free-error');
+      await expect(err).toContainText(msg);
+      expect(await free.getAttribute('aria-describedby')).toBe(await err.getAttribute('id'));
+      // The loss map keeps the last valid value (4), and saving is blocked with the reason.
+      await expect(page.getByTestId('cell-12-14')).toHaveAttribute('data-gap', before!);
+      await expect(page.getByTestId('save-terms')).toBeDisabled();
+      await expect(page.getByTestId('terms-invalid')).toContainText('Fix the highlighted field');
+    }
+    await free.fill('4');
+    await expect(free).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('terms-invalid')).toHaveCount(0);
+    await expect(page.getByTestId('save-terms')).toBeEnabled();
+  });
+
+  test('rates: negative, too many decimals and too large are explained; Reset clears the error', async ({ page }) => {
+    await page.goto('/?surface=project&tab=simulator');
+    const rate=page.getByTestId('editor-customer-DEMURRAGE-rate-0');
+    const err=page.getByTestId('editor-customer-DEMURRAGE-rate-0-error');
+    for(const [v, msg] of [['-1', 'At least 0'], ['10.555', 'Up to 2 decimal places'], ['2000000000', 'At most ₹1,00,00,00,000']] as const) {
+      await rate.fill(v);
+      await expect(err).toContainText(msg);
+    }
+    await page.getByRole('button', { name: 'Reset edits' }).click();
+    await expect(err).toHaveCount(0);
+    await expect(rate).not.toHaveAttribute('aria-invalid', 'true');
+  });
+});

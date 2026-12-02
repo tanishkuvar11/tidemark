@@ -57,6 +57,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tm-grow { flex: 1 1 auto; }
 .tm-muted { color: var(--ds-text-subtle, #505258); }
 .tm-subtlest { color: var(--ds-text-subtlest, #6b6e76); font-size: 12px; line-height: 16px; }
+.tm-field-error { color: var(--ds-text-danger, #ae2e24); font-size: 12px; line-height: 16px; }
 .tm-num { font-variant-numeric: tabular-nums; }
 .tm-h1 { font-size: 20px; line-height: 24px; font-weight: 653; margin: 0; }
 .tm-h2 { font-size: 16px; line-height: 20px; font-weight: 653; margin: 0; }
