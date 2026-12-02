@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { EarlyWarningsResponse, ExposureResponse } from '@tidemark/contracts';
 import { AgingBars } from '../shared/charts';
 import { openIssue } from '../shared/nav';
-import { Button, dateLabel, EmptyState, ErrorBlock, LoadingBlock, Lozenge, Message, Money, money, useResolver } from '../shared/ui';
+import { Button, dateLabel, EmptyState, ErrorBlock, LoadingBlock, Lozenge, Message, Money, money, Pager, usePage, useResolver } from '../shared/ui';
 
 type Drill='float' | 'financing' | 'disputed' | 'risk';
 
@@ -38,7 +38,6 @@ function ExposureBody(props: {
   setCustomer: (c: string | null) => void;
 }) {
   const { e, warnings, links, drill, customer }=props;
-  const [allWarnings, setAllWarnings]=useState(false);
   const cur=e.currency ?? 'INR';
   const expiring=warnings.filter((w) => w.state==='EXPIRING');
   const riskPerDay=expiring.reduce((s, w) => s + w.lineCostPerDayMinor, 0);
@@ -51,6 +50,9 @@ function ExposureBody(props: {
         .sort((a, b) => (drill==='financing' ? b.financingCostInWindowMinor - a.financingCostInWindowMinor : drill==='disputed' ? b.disputedMinor - a.disputedMinor : b.outstandingMinor - a.outstandingMinor)),
     [e, drill, customer],
   );
+  // Long lists page (L7, bug-017: the drill-down used to stop silently at 30 rows).
+  const rowPage=usePage(rows, 25, `${drill}|${customer ?? ''}`);
+  const warnPage=usePage(warnings, 25);
   const kpi=(id: Drill, label: string, value: React.ReactNode, sub: string, loss=false) => (
     <button type="button" className={`tm-card tm-kpi tm-focus ${drill===id ? 'tm-kpi--active' : ''}`} onClick={() => props.setDrill(id)} aria-pressed={drill===id} data-testid={`kpi-${id}`}>
       <span className="tm-label">{label}</span>
@@ -121,7 +123,7 @@ function ExposureBody(props: {
                     </tr>
                   </thead>
                   <tbody>
-                    {warnings.slice(0, allWarnings ? warnings.length : 10).map((w) => (
+                    {warnPage.rows.map((w) => (
                       <tr key={`${w.containerId}-${w.scope}`}>
                         <td>
                           <div>{w.containerId}</div>
@@ -151,13 +153,7 @@ function ExposureBody(props: {
                   </tbody>
                 </table>
               )}
-              {warnings.length>10 && (
-                <div>
-                  <button type="button" className="tm-link" onClick={() => setAllWarnings((v) => !v)} data-testid="warnings-toggle">
-                    {allWarnings ? 'Show fewer' : `Show all ${warnings.length}`}
-                  </button>
-                </div>
-              )}
+              <Pager pager={warnPage} noun="containers" />
               <span className="tm-subtlest">Every day Tidemark comments on the shipment issue before free time runs out, and reminds the customer on their open portal request.</span>
             </>
           ) : (
@@ -178,7 +174,7 @@ function ExposureBody(props: {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice(0, 30).map((c) => {
+                  {rowPage.rows.map((c) => {
                     const link=links[c.chargeId];
                     return (
                       <tr key={c.chargeId}>
@@ -204,6 +200,7 @@ function ExposureBody(props: {
                   })}
                 </tbody>
               </table>
+              <Pager pager={rowPage} noun="containers" />
               {rows.length===0 && <span className="tm-muted">Nothing here.</span>}
             </>
           )}

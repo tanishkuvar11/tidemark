@@ -7,7 +7,7 @@ import { DISPUTE_LABEL, type CustomerContainerView, type CustomerDay, type Dispu
 import type { PortalContextResponse, PortalDispute, PortalDisputeResponse, PortalLedgerResponse, PortalShipmentsResponse } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { DayStrips, rowsFromCustomerView, StripLegend } from '../shared/charts';
-import { Button, dateLabel, EmptyState, ErrorBlock, instantLabel, LoadingBlock, Lozenge, Message, Money, money, useResolver, type Tone } from '../shared/ui';
+import { Button, dateLabel, EmptyState, ErrorBlock, instantLabel, LoadingBlock, Lozenge, Message, Money, money, Pager, usePage, useResolver, type Tone } from '../shared/ui';
 
 const TONE: Record<Dispute['status'], Tone>={ OPEN: 'warning', UNDER_REVIEW: 'info', ACCEPTED: 'success', REJECTED: 'default' };
 
@@ -72,43 +72,54 @@ function Shipments() {
       {d.shipments.length===0 ? (
         <EmptyState title="No shipments with D&D yet" />
       ) : (
-        <table className="tm-table" aria-label="Your shipments" data-testid="shipments">
-          <thead>
-            <tr>
-              <th>Bill of lading</th>
-              <th>Vessel · port</th>
-              <th className="tm-r">Containers</th>
-              <th className="tm-r">D&amp;D to date</th>
-              <th>Disputes</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {d.shipments.map((s) => (
-              <tr key={s.shipmentId}>
-                <td>
-                  <strong>{s.blNumber}</strong>
-                </td>
-                <td>
-                  {s.vesselVoyage} · {s.portName}
-                </td>
-                <td className="tm-r">{s.containers}</td>
-                <td className="tm-r">
-                  <Money minor={s.totalMinor} currency={s.currency} />
-                </td>
-                <td>{s.openDisputes>0 ? <Lozenge tone="warning">{s.openDisputes} open</Lozenge> : <span className="tm-subtlest">none</span>}</td>
-                <td>
-                  <Button appearance="subtle" onClick={() => setOpen(open===s.shipmentId ? null : s.shipmentId)} testId={`open-${s.blNumber}`}>
-                    {open===s.shipmentId ? 'Hide days' : 'View days'}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ShipmentsTable shipments={d.shipments} open={open} setOpen={setOpen} />
       )}
       {open && <CustomerLedger key={open} payload={{ shipmentId: open }} onChanged={reload} />}
     </div>
+  );
+}
+
+/** The customer's shipments, 25 to a page (a large customer can have hundreds). */
+function ShipmentsTable({ shipments, open, setOpen }: { shipments: PortalShipmentsResponse['shipments']; open: string | null; setOpen: (id: string | null) => void }) {
+  const page=usePage(shipments, 25);
+  return (
+    <>
+          <table className="tm-table" aria-label="Your shipments" data-testid="shipments">
+            <thead>
+              <tr>
+                <th>Bill of lading</th>
+                <th>Vessel · port</th>
+                <th className="tm-r">Containers</th>
+                <th className="tm-r">D&amp;D to date</th>
+                <th>Disputes</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {page.rows.map((s) => (
+                <tr key={s.shipmentId}>
+                  <td>
+                    <strong>{s.blNumber}</strong>
+                  </td>
+                  <td>
+                    {s.vesselVoyage} · {s.portName}
+                  </td>
+                  <td className="tm-r">{s.containers}</td>
+                  <td className="tm-r">
+                    <Money minor={s.totalMinor} currency={s.currency} />
+                  </td>
+                  <td>{s.openDisputes>0 ? <Lozenge tone="warning">{s.openDisputes} open</Lozenge> : <span className="tm-subtlest">none</span>}</td>
+                  <td>
+                    <Button appearance="subtle" onClick={() => setOpen(open===s.shipmentId ? null : s.shipmentId)} testId={`open-${s.blNumber}`}>
+                      {open===s.shipmentId ? 'Hide days' : 'View days'}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+      <Pager pager={page} noun="shipments" />
+    </>
   );
 }
 

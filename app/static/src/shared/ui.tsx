@@ -213,3 +213,41 @@ export function instantLabel(iso: string): string {
   const m=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(iso);
   return m ? `${dateLabel(m[1] as string)}, ${m[2]}` : iso;
 }
+
+// ---------- paging ----------
+
+/** Client-side paging for long lists. Goes back to the first page when `resetKey` changes. */
+export function usePage<T>(items: readonly T[], size: number, resetKey='') {
+  const [page, setPage]=useState(0);
+  useEffect(() => setPage(0), [resetKey]);
+  const pages=Math.max(1, Math.ceil(items.length / size));
+  const current=Math.min(page, pages - 1);
+  return { rows: items.slice(current * size, current * size + size), page: current, pages, total: items.length, size, setPage };
+}
+
+/** "Showing 26 to 50 of 1,095" with first, previous, next and last buttons. Hidden when one page holds everything. */
+export function Pager({ pager, noun }: { pager: ReturnType<typeof usePage<unknown>>; noun: string }) {
+  if(pager.total<=pager.size) return null;
+  const from=pager.page * pager.size + 1;
+  const to=Math.min(pager.total, from + pager.size - 1);
+  const n=(x: number) => x.toLocaleString('en-IN');
+  const btn=(label: string, text: string, target: number, disabled: boolean) => (
+    <button type="button" className="tm-btn tm-btn--subtle tm-focus" aria-label={label} disabled={disabled} onClick={() => pager.setPage(target)}>
+      {text}
+    </button>
+  );
+  return (
+    <nav className="tm-row" aria-label={`Pages of ${noun}`} data-testid="pager" style={{ gap: 4 }}>
+      <span className="tm-grow tm-subtlest" aria-live="polite">
+        Showing {n(from)} to {n(to)} of {n(pager.total)} {noun}
+      </span>
+      {btn('First page', '«', 0, pager.page===0)}
+      {btn('Previous page', '‹ Previous', pager.page - 1, pager.page===0)}
+      <span className="tm-subtlest tm-num">
+        Page {pager.page + 1} of {pager.pages}
+      </span>
+      {btn('Next page', 'Next ›', pager.page + 1, pager.page>=pager.pages - 1)}
+      {btn('Last page', '»', pager.pages - 1, pager.page>=pager.pages - 1)}
+    </nav>
+  );
+}

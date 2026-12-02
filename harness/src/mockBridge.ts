@@ -5,6 +5,7 @@
 // URL parameters:
 //   surface=ledger|project|portal, theme=light|dark, state=loading|error, data=empty|unlinked,
 //   issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup,
+//   scale=big (about 2,200 containers over 900 shipments, loaded over the demo),
 //   portal=off (leave the customer portal unconnected), graph=off (Teamwork Graph not connected), as=<accountId> (portal user; default a Brightmart
 //   customer), request=<key> (portal request page context),
 //   scenario=custNoTariff (customer terms lack a 40HC tariff) | billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
@@ -15,6 +16,7 @@ import { createFakeJira } from '../../app/src/jira/port';
 import { createFakeGraph } from '../../app/src/graph/port';
 import { graphConnectionChanged } from '../../app/src/service/graph';
 import { setGlobalTheme } from '@atlaskit/tokens/set-global-theme';
+import { generateDemo } from '@tidemark/core';
 
 const params=new URLSearchParams(location.search);
 const CUSTOMER='harness-customer';
@@ -60,6 +62,16 @@ const ready: Promise<string | undefined>=(async () => {
     const brt=setup.organizations.find((o) => o.customerId==='CU-BRT');
     if(brt) await jira.addUsersToOrganization(brt.organizationId, [CUSTOMER]);
   }
+  if(params.get('scale')==='big') {
+    // Large data (L7): the 900-shipment dataset written over the demo, without Jira issues for the extra shipments.
+    const big=generateDemo({ shipments: 900 });
+    await repo.shipments.upsert(big.shipments);
+    await repo.containers.upsert(big.containers);
+    await repo.events.upsert(big.events);
+    await repo.charges.upsert(big.charges);
+    await repo.payments.upsert(big.payments);
+    await repo.disputes.upsert(big.disputes);
+  }
   const scenario=params.get('scenario');
   if(scenario==='usdCharge') {
     // One charge billed in USD: Exposure must keep it out of the rupee totals and say so (bug-007).
@@ -95,6 +107,9 @@ export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   if(params.get('state')==='error') throw new Error('Simulated network failure');
   if(params.get('state')==='loading') return new Promise<T>(() => undefined);
   const heroIssue=await ready;
+  const w=window as unknown as { __seededAt?: number; __calls?: { name: string; ms: number }[] };
+  w.__seededAt??=performance.now();
+  const t0=performance.now();
   let out: unknown;
   if(params.get('surface')==='portal') {
     // The portal Forge function defines only the portal handlers.
@@ -109,7 +124,9 @@ export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   }
   // Forge sends resolver results as JSON; round-trip here so anything JSON can't carry (bigint,
   // Map, Date, undefined in arrays) fails in the harness exactly as it would in Jira.
-  return JSON.parse(JSON.stringify(out)) as T;
+  const result=JSON.parse(JSON.stringify(out)) as T;
+  (w.__calls??=[]).push({ name, ms: Math.round(performance.now() - t0) });
+  return result;
 }
 
 export const view={

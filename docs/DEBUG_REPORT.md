@@ -55,6 +55,7 @@ Tests that could not fail:
 | 014 | L4 | medium | Accessibility (axe, critical): heatmap declared `role="grid"` without rows or cells | Wrong ARIA role for a keyboard-driven chart | 734a54e | `harness/e2e/debug.spec.ts` sweep |
 | 015 | L4 | low | React key warning on every simulator render (risk of the wrong cell updating) | Key on the inner input, not the mapped `<td>` | 6aa6042 | `debug.spec.ts` console checks |
 | 016 | L4 | low | Exposure showed a stale build note ("Layer 5 adds customer notifications") | Text not updated after L5 | 6197c4e | `phase2.test.ts` bug-016 |
+| 017 | L4 | medium | Exposure drill-down showed only the first 30 containers with no hint that more existed; early warnings and the portal statement rendered every row (1,000+ at scale) | Fixed `slice(0, 30)`, no paging | (L7) | `l7.spec.ts` bug-017 |
 
 Infrastructure added by the fixes: `Repository.listIn` (one query per chunk, on memory and Forge SQL), `Repository.claim/release` (atomic claims; Forge SQL table `tm_claims`), terms `revision` (optimistic concurrency), `ruleProblem` (shared rule validation). All are in the storage contract, which the live self-test also runs on Forge SQL.
 
