@@ -154,3 +154,18 @@
 ## 2026-11-30/12-01: debug and hardening pass
 16 bugs found and fixed, each with a regression test and its own commit (see `docs/DEBUG_REPORT.md`). New: differential oracle, 17 golden cases (58 total), metamorphic and fuzz tests, concurrency and idempotency tests, scale budgets at 2,200 containers, a browser sweep with axe-core and console checks, mutation testing. Deployed; live self-test 19/19 on Forge SQL; Jira matches the seed. Layers 0 to 5 re-tagged `layer-N-green-debugged`.
 
+
+## 2026-12-02: Layer 6, Teamwork Graph (GREEN)
+**Built:** `atlassian:document` records for every shipment and container (metadata only, linked to the Jira issue), published through a `graph:connector` (`@forge/teamwork-graph` 5.4) after linking, on status changes, on connection and on demand; read back in the issue panel; Setup card; outages never break the app (D47).
+
+**Gate L6**
+| Check | Result |
+|---|---|
+| Nothing financial reaches the graph | pass: allowlist test on every demo payload; injected amounts, rates and currency are caught; a failing payload is never sent |
+| Idempotency (sync twice, count unchanged) | pass (`app/test/graph.test.ts`) |
+| Degrades gracefully (not connected, outage, rejections) | pass |
+| Unit / browser tests | 438 / 75 pass |
+| Deploy + install upgrade (graph scopes) | done with the owner's OK (v6) |
+| Connector connected by the owner | done (Atlassian Administration, Connections) |
+| Live write | pass: connection CREATED, 130 of 130 records accepted, 0 rejected (forge logs) |
+| Live read back | pass: self-test reads the hero record and 3/3 containers from Teamwork Graph (20/20 checks); search index status NOT_INDEXED right after ingestion (indexing is asynchronous) |

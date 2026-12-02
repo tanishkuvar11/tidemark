@@ -5,7 +5,7 @@ import { createSqlRepository, schemaStatements } from './storage/sql';
 import { ensureSchema, forgeSqlClient, listMigrations } from './storage/forgeSql';
 import { forgeJira } from './jira/forgeJira';
 import { forgeGraph } from './graph/forgeGraph';
-import { graphConnectionChanged } from './service/graph';
+import { graphConnectionChanged, graphRecord } from './service/graph';
 import type { CallContext } from '@tidemark/contracts';
 
 const LIVE_NS='live';
@@ -30,7 +30,15 @@ const handlers=makeHandlers({
     const applied=new Set((await listMigrations()).map((m) => m.name));
     const expected=schemaStatements().map((s) => s.name);
     const missing=expected.filter((n) => !applied.has(n));
-    return [{ name: `migrations applied (${expected.length - missing.length}/${expected.length})`, ok: missing.length===0, ...(missing.length ? { detail: `missing: ${missing.join(', ')}` } : {}) }];
+    const checks=[{ name: `migrations applied (${expected.length - missing.length}/${expected.length})`, ok: missing.length===0, ...(missing.length ? { detail: `missing: ${missing.join(', ')}` } : {}) }];
+    // Teamwork Graph read-back (read-only): the hero shipment's record and its containers, live connection.
+    const conn=await repo.getMeta<{ connectionId: string } | null>('graphConnection');
+    const demo=await repo.getMeta<{ heroShipmentId: string }>('demo');
+    if(conn && demo) {
+      const r=await graphRecord({ repo, now: () => new Date().toISOString(), newId: () => randomUUID(), graph: forgeGraph() }, { shipmentId: demo.heroShipmentId });
+      checks.push({ name: `graph: hero record read back (${r.found ? `found, ${r.containersFound}/${r.containersTotal} containers, index ${r.indexStatus ?? 'unknown'}` : 'not found'})`, ok: r.found && r.containersFound===r.containersTotal, ...(r.error ? { detail: r.error } : {}) });
+    } else checks.push({ name: 'graph: not connected yet (skipped)', ok: true });
+    return checks;
   },
 });
 
