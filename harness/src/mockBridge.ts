@@ -5,13 +5,15 @@
 // URL parameters:
 //   surface=ledger|project|portal, theme=light|dark, state=loading|error, data=empty|unlinked,
 //   issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup,
-//   portal=off (leave the customer portal unconnected), as=<accountId> (portal user; default a Brightmart
+//   portal=off (leave the customer portal unconnected), graph=off (Teamwork Graph not connected), as=<accountId> (portal user; default a Brightmart
 //   customer), request=<key> (portal request page context),
 //   scenario=custNoTariff (customer terms lack a 40HC tariff) | billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
 //   review) | rejected (a portal dispute, rejected with the receipts).
 import { makeHandlers, PORTAL_HANDLER_NAMES } from '../../app/src/resolvers/handlers';
 import { createMemoryRepository } from '../../app/src/storage/memory';
 import { createFakeJira } from '../../app/src/jira/port';
+import { createFakeGraph } from '../../app/src/graph/port';
+import { graphConnectionChanged } from '../../app/src/service/graph';
 import { setGlobalTheme } from '@atlaskit/tokens/set-global-theme';
 
 const params=new URLSearchParams(location.search);
@@ -21,9 +23,11 @@ let seq=0;
 const repo=createMemoryRepository('harness');
 const jira=createFakeJira({ serviceDesks: [{ id: '1', projectKey: 'TDMS', projectName: 'Tidemark Customer Service' }] });
 type HandlerMap=Record<string, (p: unknown, c?: unknown) => Promise<{ ok: boolean; data?: unknown; error?: unknown }>>;
+const graph=createFakeGraph();
 const deps={
   repo,
   jiraApp: jira,
+  graph,
   now: () => '2026-12-15T10:00:00.000Z',
   newId: () => `harness-${String(++seq).padStart(6, '0')}`,
   selfTestRepo: () => createMemoryRepository('harness-selftest'),
@@ -46,6 +50,8 @@ const ready: Promise<string | undefined>=(async () => {
     await handlers.bootstrapDemo?.({ linkJira: false }, ctx);
     return undefined;
   }
+  // graph=off: the Teamwork Graph connector is not connected yet.
+  if(params.get('graph')!=='off') await graphConnectionChanged(deps, { action: 'CREATED', connectionId: 'harness-conn', name: 'Tidemark D&D records' });
   const boot=await data<{ heroShipmentId: string; heroContainerId: string; jira?: { projectKey?: string; remaining?: number } }>(handlers.bootstrapDemo!({}, ctx));
   let remaining=boot.jira?.remaining ?? 0;
   for(let i=0; i<10 && remaining>0; i++) remaining=(await data<{ remaining?: number }>(handlers.linkDemoIssues!({ projectKey: boot.jira?.projectKey, batch: 20 }, ctx))).remaining ?? 0;

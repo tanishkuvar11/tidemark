@@ -4,7 +4,7 @@ import { WORKFLOW_LABEL, type ContainerComparison, type LedgerResponse, type Wor
 import { call } from '../shared/api';
 import { DayStrips, rowsFromGap, StripLegend, Waterfall, type StripRow } from '../shared/charts';
 import { Button, dateLabel, Drawer, EmptyState, ErrorBlock, instantLabel, LoadingBlock, Lozenge, Message, Modal, Money, money, useResolver, type Tone } from '../shared/ui';
-import { BillingCard, CorrectEventModal, DisputeDecision, DisputeStatus } from './Billing';
+import { BillingCard, CorrectEventModal, DisputeDecision, DisputeStatus, GraphCard } from './Billing';
 
 const STATE_TONE: Record<WorkflowState, Tone>={ RUNNING: 'info', READY_TO_BILL: 'discovery', BILLED: 'default', DISPUTED: 'warning', SETTLED: 'success' };
 
@@ -155,6 +155,8 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
           reload();
         }}
       />
+
+      <GraphCard />
 
       <section className="tm-card tm-stack">
         <div className="tm-tabs tm-tabs--inline" role="tablist" aria-label="Containers">

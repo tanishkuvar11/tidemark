@@ -1,7 +1,7 @@
 // Setup tab, after the demo is loaded: connect the JSM customer portal, and run the daily early warnings
 // on demand (the scheduled trigger runs the same code every day).
 import { useState } from 'react';
-import type { EarlyWarningRun, PortalSetupResponse } from '@tidemark/contracts';
+import type { EarlyWarningRun, GraphStatusResponse, GraphSyncResponse, PortalSetupResponse } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { openIssue } from '../shared/nav';
 import { Button, ErrorBlock, LoadingBlock, Lozenge, Message, Select, useResolver } from '../shared/ui';
@@ -123,6 +123,56 @@ export function WarningsCard() {
           {run.posted.length>5 && <span className="tm-subtlest">and {run.posted.length - 5} more.</span>}
         </div>
       )}
+    </section>
+  );
+}
+
+export function GraphSetupCard() {
+  const status=useResolver<GraphStatusResponse>('graphStatus', {});
+  const [busy, setBusy]=useState(false);
+  const [run, setRun]=useState<GraphSyncResponse | null>(null);
+  const [error, setError]=useState<string | null>(null);
+  if(status.state.kind==='loading') return <LoadingBlock label="Checking Teamwork Graph" />;
+  if(status.state.kind==='error') return <ErrorBlock message={status.state.message} onRetry={status.reload} />;
+  const s=status.state.data;
+  const last=run ?? s.lastSync;
+  const publish=async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setRun(await call<GraphSyncResponse>('graphSync', {}));
+      status.reload();
+    } catch(e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="tm-card tm-stack" data-testid="graph-setup">
+      <div className="tm-row">
+        <h2 className="tm-h2 tm-grow">Teamwork Graph</h2>
+        {s.connected ? <Lozenge tone="success">Connected</Lozenge> : <Lozenge>Not connected</Lozenge>}
+      </div>
+      <p style={{ margin: 0 }}>
+        Tidemark publishes each shipment and container as a record linked to its Jira issue, so Rovo Search, Rovo Chat and Smart Links can find them. Only metadata is published (bill of lading, customer, line, port, vessel, containers and D&amp;D status). Amounts, rates and contract terms stay in Tidemark.
+      </p>
+      {!s.connected ? (
+        <Message tone="info" title="One-time step for an admin">
+          In Atlassian Administration open <strong>Apps → your site → Connected apps → Tidemark → Connections</strong>, find <strong>Tidemark D&amp;D records</strong> under Teamwork Graph connectors, and choose <strong>Connect</strong>. Tidemark publishes the records straight away.
+        </Message>
+      ) : (
+        <div className="tm-row">
+          <span className="tm-grow tm-subtlest" data-testid="graph-last">
+            {s.connectionName ? `Connection "${s.connectionName}". ` : ''}
+            {last ? `${last.message} ${last.objects ? `(${last.accepted} of ${last.objects} records)` : ''}` : 'Nothing published yet.'}
+          </span>
+          <Button appearance="primary" onClick={publish} disabled={busy} testId="graph-publish">
+            {busy ? 'Publishing…' : 'Publish now'}
+          </Button>
+        </div>
+      )}
+      {error && <ErrorBlock message={error} />}
     </section>
   );
 }

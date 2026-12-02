@@ -2,7 +2,7 @@
 // and correcting a container event.
 import { useState } from 'react';
 import { DISPUTE_LABEL, instantFromLocal, localDateTime, type Dispute, type SnapshotDiff } from '@tidemark/core';
-import type { ContainerComparison, DisputeResponse, FreezeResponse, LedgerResponse, RecordEventResponse, SnapshotsResponse } from '@tidemark/contracts';
+import type { ContainerComparison, DisputeResponse, FreezeResponse, GraphRecordResponse, LedgerResponse, RecordEventResponse, SnapshotsResponse } from '@tidemark/contracts';
 import { call } from '../shared/api';
 import { Button, dateLabel, Drawer, ErrorBlock, instantLabel, LoadingBlock, Lozenge, Message, Modal, Money, money, Select, useResolver, type Tone } from '../shared/ui';
 
@@ -287,5 +287,27 @@ export function CorrectEventModal({ cmp, timeZone, onClose, onDone }: { cmp: Con
       <span className="tm-subtlest">If this shipment was frozen for billing, saving creates a new snapshot version and shows what changed.</span>
       {error && <span className="tm-error-text">{error}</span>}
     </Modal>
+  );
+}
+
+/** What Teamwork Graph holds for this shipment, read back from the graph (metadata only). */
+export function GraphCard() {
+  const { state }=useResolver<GraphRecordResponse>('graphRecord', {});
+  if(state.kind!=='ok' || !state.data.connected) return null;
+  const r=state.data;
+  return (
+    <section className="tm-card tm-row" data-testid="graph-card" aria-label="Teamwork Graph">
+      <strong>Teamwork Graph</strong>
+      {r.found ? (
+        <>
+          <Lozenge tone={r.indexStatus==='INDEXED' ? 'success' : 'default'}>{r.indexStatus==='INDEXED' ? 'Searchable in Rovo' : 'Published'}</Lozenge>
+          <span className="tm-grow tm-subtlest">
+            D&amp;D record and {r.containersFound} of {r.containersTotal} containers, linked to this issue{r.lastUpdatedAt ? ` · updated ${instantLabel(r.lastUpdatedAt)}` : ''}. Metadata only: no amounts or terms.
+          </span>
+        </>
+      ) : (
+        <span className="tm-grow tm-subtlest">{r.error ? `Could not read the graph just now (${r.error}).` : 'Not published yet. It will be on the next sync.'}</span>
+      )}
+    </section>
   );
 }

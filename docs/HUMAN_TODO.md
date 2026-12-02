@@ -52,6 +52,14 @@ In Jira: **Spaces → Create space → Service management** (any template, e.g. 
 ### 8. Optional: a real portal customer
 To see the portal exactly as a customer does, invite a second email address as a customer of the service space (People → Invite customers) and add it to *Brightmart Retail*'s organization. Never use a real customer's address.
 
+## Layer 6 (Teamwork Graph)
+
+### 9. Approve the Teamwork Graph permissions (install upgrade)
+L6 adds `write:object:jira`, `read:object:jira` and `delete:object:jira` (publish, read back and remove Tidemark's records in Teamwork Graph). Another major version, so one more install upgrade with your OK.
+
+### 10. Connect the connector (an admin, once)
+Atlassian Administration → **Apps** → your site → **Connected apps** → **Tidemark** → **Connections** tab → under Teamwork Graph connectors, **Tidemark D&D records** → **Connect** (give it a name, e.g. "Tidemark D&D records"). Tidemark publishes the 130 records straight away; Setup → Teamwork Graph shows the result.
+
 ## Later (no action yet)
 
 - 💤 **Teamwork Graph access (L6).** The `graph:connector` module page (Apr 2026) shows no EAP label. I'll test first and only ask you to apply if a call fails.

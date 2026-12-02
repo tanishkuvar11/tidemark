@@ -84,6 +84,27 @@ test.describe('customer portal', () => {
   });
 });
 
+test.describe('Teamwork Graph', () => {
+  test('the issue panel reads the shipment record back from the graph', async ({ page }) => {
+    await page.goto('/?surface=ledger');
+    await expect(page.getByTestId('graph-card')).toContainText('Searchable in Rovo');
+    await expect(page.getByTestId('graph-card')).toContainText('D&D record and 3 of 3 containers, linked to this issue');
+    await page.goto('/?surface=ledger&graph=off');
+    await expect(page.getByTestId('ledger')).toBeVisible();
+    await expect(page.getByTestId('graph-card')).toHaveCount(0);
+  });
+
+  test('setup: connected connector publishes on demand; not connected shows the admin step', async ({ page }) => {
+    await page.goto('/?surface=project&tab=setup');
+    await expect(page.getByTestId('graph-setup')).toContainText('Connected');
+    await page.getByTestId('graph-publish').click();
+    await expect(page.getByTestId('graph-last')).toContainText('Published 130 records to Teamwork Graph. (130 of 130 records)');
+    await page.screenshot({ path: fileURLToPath(new URL('../../docs/screens/L6/setup-graph.png', import.meta.url)), fullPage: true });
+    await page.goto('/?surface=project&tab=setup&graph=off');
+    await expect(page.getByTestId('graph-setup')).toContainText('One-time step for an admin');
+  });
+});
+
 test.describe('ops: exposure currencies', () => {
   test('bug-007 a charge in another currency is listed, not added to the rupee totals', async ({ page }) => {
     await page.goto('/?surface=project&tab=exposure&scenario=usdCharge');

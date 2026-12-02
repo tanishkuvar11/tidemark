@@ -41,6 +41,21 @@ modules:
     - key: tidemark-early-warnings
       function: early-warnings
       interval: day
+  graph:connector:
+    - key: tidemark-graph
+      name: Tidemark D&D records
+      icons:
+        light: resource:project;icon.svg
+        dark: resource:project;icon.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+      datasource:
+        onConnectionChange:
+          function: graph-connection
   sql:
     - key: main
       engine: mysql
@@ -64,6 +79,8 @@ modules:
       handler: index.selfTestTrigger
     - key: portal-resolver
       handler: index.portalHandler
+    - key: graph-connection
+      handler: index.graphConnectionChange
     - key: early-warnings
       handler: index.earlyWarningsTrigger
       timeoutSeconds: 300
@@ -83,6 +100,9 @@ permissions:
     - read:servicedesk-request
     - write:servicedesk-request
     - manage:servicedesk-customer
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
   content:
     styles:
       - unsafe-inline

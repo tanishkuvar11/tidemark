@@ -185,3 +185,13 @@ Reads that cover many containers use `Collection.listIn(column, values)` (one qu
 
 ## D46. Optimistic concurrency for terms
 Terms carry a `revision`. A save that names its base revision must match the stored one, and only one save can move on from each revision. Saves without a revision (imports) remain last-write-wins.
+
+## D47. Teamwork Graph: what is published and why (L6)
+Docs read 2026-12-02: the `graph:connector` module reference (no Preview banner), the connector object operations and object types, relationships, rate limits, and the Teamwork Graph changelog; shapes confirmed against `@forge/teamwork-graph` 5.4 types (they differ from the docs in two places: `associations.set` is an array with `lastUpdatedAt`, and document categories are uppercase).
+- **Object type:** `atlassian:document`. One per shipment ("D&D record · BL …") and one per container (parented to its shipment). Documents are indexed by Rovo Search and Chat and, unlike work items, can be associated with Jira issues (`associationType: 'issueIdOrKeys'`).
+- **Only metadata:** bill of lading, customer, line, port, vessel, container numbers and types, D&D status, and links to the Jira issue. The connector terms forbid storing financial data regulated by law or industry rules, and amounts, rates, contract terms and invoices are commercially sensitive, so they stay in app storage. `GRAPH_ALLOWED_PATHS` plus `graphPayloadProblems` enforce this; a payload that fails is never sent.
+- **Permissions:** `ATLASSIAN_WORKSPACE` principals (everyone on the site); `replicatesPermissions: false`, `syncFidelity: upsert`.
+- **Sync:** after the demo is linked to Jira, on every status change, on the connector's CREATED/UPDATED event, and on demand ("Publish now"). Upserts keyed by external id (`tidemark-shipment-…`, `tidemark-container-…`), so a second sync changes nothing. "Remove demo data" deletes them; Atlassian deletes them itself when the connection is removed.
+- **Read back:** `getObjectByExternalId` and `getObjectIndexStatusByExternalId` for the issue panel's Teamwork Graph card. The general read API (curated and persisted Cypher queries) is Preview and new apps cannot run raw Cypher, so a "related work" view is left for later.
+- **Failure:** every graph call is best effort; an outage or rejected objects are reported in Setup and logged, never break the ledger, workflow or demo load.
+- **Scopes:** `write:object:jira`, `read:object:jira`, `delete:object:jira` (a major version; install upgrade needed).
