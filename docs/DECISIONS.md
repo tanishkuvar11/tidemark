@@ -212,3 +212,11 @@ doc pages came back empty to automated fetches).
   Codegeist: once `write:project:jira` is Current, switch to it.
 - The Teamwork Graph scopes are required by the `graph:connector` module.
 - The JSM scopes match the operations exactly; `manage:servicedesk-customer` is the only scope for organization calls.
+
+## D49. Keep the self-test web trigger; not eligible for Runs on Atlassian (L7)
+
+`forge eligibility` (CLI 14.2.0, 3 Dec 2026): "App is using a webtrigger module that can egress data". The only web
+trigger is the token-protected self-test (D36). It is how the contract suite runs on real Forge SQL and how the
+Teamwork Graph write and read-back were verified, so it stays for Codegeist. The badge is for Marketplace listings
+and is not a Codegeist requirement. Before a Marketplace listing: move the self-test to a separate app or a
+development-only branch of the manifest, then re-run `forge eligibility`.

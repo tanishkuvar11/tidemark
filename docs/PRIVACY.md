@@ -1,7 +1,12 @@
 # Tidemark: privacy and data handling
 
-Tidemark is a Forge app. **Runs on Atlassian:** it calls no service outside Atlassian. The manifest declares no
-external fetch, no remote backend and no egress, so no data leaves the customer's Atlassian site.
+Tidemark is a Forge app that calls no service outside Atlassian. The manifest declares no external fetch and no
+remote backend, so Tidemark sends no data off the customer's Atlassian site.
+
+`forge eligibility` reports the app as **not eligible** for the Runs on Atlassian badge for one reason: the
+manifest has a web trigger (`tidemark-selftest`), and Forge treats any web trigger as a possible egress path. That
+trigger runs the platform self-test on a separate, namespaced test dataset and answers only with pass/fail lines. It
+requires a secret token, and it never returns customer data (DECISIONS D49).
 
 ## What is stored, where, and why
 
