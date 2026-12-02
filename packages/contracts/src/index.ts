@@ -279,6 +279,45 @@ export interface EarlyWarningRun {
   errors: string[];
 }
 
+// ---------- Teamwork Graph (metadata only) ----------
+
+export interface GraphSyncResponse {
+  at: string;
+  connected: boolean;
+  shipments: number;
+  objects: number;
+  accepted: number;
+  rejected: { id: string; errors: string[] }[];
+  message: string;
+  error?: string;
+}
+
+export interface GraphStatusResponse {
+  /** An admin has connected the connector (we hold a connection id). */
+  connected: boolean;
+  /** The graph SDK is available in this runtime. */
+  available: boolean;
+  connectionName?: string;
+  connectedAt?: string;
+  lastSync?: GraphSyncResponse;
+}
+
+export interface GraphRecordResponse {
+  connected: boolean;
+  found: boolean;
+  displayName?: string;
+  lastUpdatedAt?: string;
+  url?: string;
+  containersFound?: number;
+  containersTotal?: number;
+  /** INDEXED means searchable in Rovo and Atlassian Search. */
+  indexStatus?: string;
+  error?: string;
+}
+
+export const GraphSyncInput=z.object({ shipmentIds: z.array(z.string().min(1)).max(500).optional() }).strict();
+export const GraphRecordInput=z.object({ shipmentId: z.string().min(1).optional() }).strict();
+
 // ---------- customer portal (JSM). Never carries line costs or margins. ----------
 
 export interface PortalCustomerRef {

@@ -45,6 +45,7 @@ import type {
 import type { Repository } from '../storage/repository';
 import { fieldErrorsOf, notFound, ServiceError } from './errors';
 import { JiraError, type JiraPort } from '../jira/port';
+import type { GraphPort } from '../graph/port';
 
 export interface Ctx {
   repo: Repository;
@@ -58,6 +59,8 @@ export interface Ctx {
   jiraApp?: JiraPort;
   /** Who and where, from the Forge runtime. */
   call?: CallContext;
+  /** Teamwork Graph connector; absent in pure tests. */
+  graph?: GraphPort;
   /** Optional logger (the resolver layer passes its own). */
   log?: { error(msg: string, data?: Record<string, unknown>): void };
 }

@@ -24,6 +24,8 @@ import {
   PortalSetupInput,
   PortalLedgerInput,
   PortalRaiseDisputeInput,
+  GraphSyncInput,
+  GraphRecordInput,
   PORTAL_ACCOUNT_TYPES,
   type CallContext,
   type Result,
@@ -34,6 +36,7 @@ import * as svc from '../service/services';
 import * as billing from '../service/billing';
 import * as portal from '../service/portal';
 import { runEarlyWarnings } from '../service/warnings';
+import * as graphSvc from '../service/graph';
 import type { Ctx } from '../service/services';
 import type { Repository } from '../storage/repository';
 import { runContract } from '../storage/contract';
@@ -97,12 +100,21 @@ export function makeHandlers(deps: HandlerDeps) {
       return { message: greet(''), coreVersion, surface: p.surface ?? 'unknown', pingCount: (await deps.repo.getMeta<number>('pings')) ?? -1 };
     }),
     bootstrapDemo: wrap('bootstrapDemo', BootstrapDemoInput, (p, c) => svc.bootstrapDemo(c, p)),
-    resetDemo: wrap('resetDemo', ResetDemoInput, (_p, c) => svc.resetDemo(c)),
+    resetDemo: wrap('resetDemo', ResetDemoInput, async (_p, c) => {
+      await graphSvc.unpublishGraph(c);
+      return svc.resetDemo(c);
+    }),
     setupStatus: wrap('setupStatus', EmptyInput, (_p, c) => svc.setupStatus(c)),
     listJiraProjects: wrap('listJiraProjects', EmptyInput, (_p, c) => svc.listJiraProjects(c)),
-    linkDemoIssues: wrap('linkDemoIssues', LinkDemoIssuesInput, (p, c) => svc.linkDemoIssues(c, p)),
+    linkDemoIssues: wrap('linkDemoIssues', LinkDemoIssuesInput, async (p, c) => {
+      const r=await svc.linkDemoIssues(c, p);
+      // Once every shipment has its issue, publish the records to Teamwork Graph (best effort).
+      if(r.ok && (r.remaining ?? 0)===0) await graphSvc.syncGraphQuietly(c);
+      return r;
+    }),
     setWorkflowState: wrap('setWorkflowState', SetWorkflowStateInput, async (p, c) => {
       const result=await svc.setWorkflowState(c, p);
+      await graphSvc.syncGraphQuietly(c, [p.shipmentId]);
       // Ops -> Billing: marking ready to bill freezes what will be invoiced.
       const frozen=p.state==='READY_TO_BILL' ? await billing.freezeSnapshot(c, { shipmentId: p.shipmentId, reason: 'Marked ready to bill' }) : undefined;
       return { ...result, ...(frozen ? { billing: frozen } : {}) };
@@ -111,6 +123,9 @@ export function makeHandlers(deps: HandlerDeps) {
     listSnapshots: wrap('listSnapshots', ShipmentIdInput, (p, c) => billing.listSnapshots(c, p)),
     recordEvent: wrap('recordEvent', RecordEventInput, (p, c) => billing.recordEvent(c, p)),
     runEarlyWarnings: wrap('runEarlyWarnings', RunEarlyWarningsInput, (p, c) => runEarlyWarnings(c, p)),
+    graphStatus: wrap('graphStatus', EmptyInput, (_p, c) => graphSvc.graphStatus(c)),
+    graphSync: wrap('graphSync', GraphSyncInput, (p, c) => graphSvc.syncGraph(c, p)),
+    graphRecord: wrap('graphRecord', GraphRecordInput, (p, c) => graphSvc.graphRecord(c, p)),
     portalSetupStatus: wrap('portalSetupStatus', EmptyInput, (_p, c) => portal.portalSetupStatus(c)),
     portalSetup: wrap('portalSetup', PortalSetupInput, (p, c) => portal.portalSetup(c, p)),
     // ----- customer portal (JSM): the only handlers the portal resolver exposes -----

@@ -5,12 +5,13 @@
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
+    "@forge/api": "*",
     "@forge/kvs": "*",
     "@forge/resolver": "*",
     "@forge/sql": "*",
+    "@forge/teamwork-graph": "^5.4.1",
     "@tidemark/contracts": "*",
     "@tidemark/core": "*",
-    "zod": "^3.23.8",
-    "@forge/api": "*"
+    "zod": "^3.23.8"
   }
 }

@@ -4,6 +4,8 @@ import { makeHandlers, PORTAL_HANDLER_NAMES, type Logger } from './resolvers/han
 import { createSqlRepository, schemaStatements } from './storage/sql';
 import { ensureSchema, forgeSqlClient, listMigrations } from './storage/forgeSql';
 import { forgeJira } from './jira/forgeJira';
+import { forgeGraph } from './graph/forgeGraph';
+import { graphConnectionChanged } from './service/graph';
 import type { CallContext } from '@tidemark/contracts';
 
 const LIVE_NS='live';
@@ -21,6 +23,7 @@ const handlers=makeHandlers({
   newId: () => randomUUID(),
   jira: forgeJira('user'),
   jiraApp: forgeJira('app'),
+  graph: forgeGraph(),
   log,
   selfTestRepo: () => createSqlRepository(forgeSqlClient, SELFTEST_NS),
   platformChecks: async () => {
@@ -79,6 +82,22 @@ export async function earlyWarningsTrigger(): Promise<void> {
   const res=await handlers.runEarlyWarnings({ horizonDays: 3 });
   if(res.ok) log.info('[tidemark] early warnings', { asOf: res.data.asOf, warnings: res.data.warnings, posted: res.data.posted.length, alreadyPosted: res.data.alreadyPosted, errors: res.data.errors });
   else log.error('[tidemark] early warnings failed', { error: res.error });
+}
+
+/**
+ * graph:connector onConnectionChange: an admin connected, edited or removed the Teamwork Graph
+ * connector. Stores the connection id and publishes the records straight away.
+ */
+export async function graphConnectionChange(event: { action?: string; connectionId?: string; name?: string; payload?: { action?: string; connectionId?: string; name?: string } }): Promise<void> {
+  await ensureSchema();
+  const e=event.payload ?? event;
+  const ctx={ repo, now: () => new Date().toISOString(), newId: () => randomUUID(), jiraApp: forgeJira('app'), graph: forgeGraph(), log };
+  await graphConnectionChanged(ctx, e);
+  log.info('[tidemark] graph connection', { action: e.action ?? 'unknown' });
+  if(e.action!=='DELETED') {
+    const res=await handlers.graphSync({});
+    log.info('[tidemark] graph initial sync', res.ok ? { objects: res.data.objects, accepted: res.data.accepted, rejected: res.data.rejected.length, error: res.data.error ?? null } : { error: res.error });
+  }
 }
 
 /** Lifecycle trigger (install / upgrade): create or migrate the schema. */

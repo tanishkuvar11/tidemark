@@ -99,6 +99,9 @@ export function forgeJira(as: 'user' | 'app'): JiraPort {
     async addComment(issueKey, text) {
       await call(route`/rest/api/3/issue/${issueKey}/comment`, 'Add comment', { method: 'POST', body: { body: adf(text) } });
     },
+    async siteUrl() {
+      return (await call<{ baseUrl: string }>(route`/rest/api/3/serverInfo`, 'Server info')).baseUrl.replace(/\/$/, '');
+    },
     async getProperty(issueKey, key) {
       try {
         return (await call<{ value?: unknown }>(route`/rest/api/3/issue/${issueKey}/properties/${key}`, 'Get issue property')).value;

@@ -35,6 +35,8 @@ export interface JiraPort {
   setProperty(issueKey: string, key: string, value: unknown): Promise<void>;
   addComment(issueKey: string, text: string): Promise<void>;
   getProperty(issueKey: string, key: string): Promise<unknown>;
+  /** The site's base URL (e.g. https://acme.atlassian.net), for links back into Jira. */
+  siteUrl(): Promise<string>;
 
   // ----- Jira Service Management (customer portal) -----
   listServiceDesks(): Promise<ServiceDesk[]>;
@@ -173,6 +175,9 @@ export function createFakeJira(opts: { canCreateProjects?: boolean; existingProj
     },
     async getProperty(key, k) {
       return props.get(`${key}:${k}`);
+    },
+    async siteUrl() {
+      return 'https://tidemark-demo.example.net';
     },
     async listServiceDesks() {
       return serviceDesks;
