@@ -72,6 +72,8 @@ describe('scale: about 2,200 containers', () => {
       report.push(`${name}: ${stats.q} queries, ${Math.round(ms)} ms local, est ${Math.round(est)} ms on Forge`);
       expect(r.ok, `${name} ${JSON.stringify(r.error)}`).toBe(true);
       expect(est, `${name} estimated Forge time`).toBeLessThan(20_000);
+      // L7: after the time-zone caches, every read takes well under a second locally; 2 s leaves room for slow machines.
+      expect(ms, `${name} local time`).toBeLessThan(2_000);
     }
     console.log(`[stress] ${big.containers.length} containers:\n  ${report.join('\n  ')}`);
   }, 300_000);

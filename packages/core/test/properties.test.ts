@@ -164,3 +164,37 @@ describe('engine properties', () => {
     );
   });
 });
+
+// L7 performance: the cached zone and the integer weekday path must agree with plain Luxon everywhere.
+describe('time fast paths agree with Luxon', () => {
+  it('zoneOf offsets equal IANAZone offsets, including across DST changes, on repeat calls', async () => {
+    const { IANAZone }=await import('luxon');
+    const { zoneOf }=await import('../src/calendar/time');
+    const zonesUnderTest=['Asia/Kolkata', 'America/New_York', 'Europe/London', 'Australia/Lord_Howe', 'Asia/Kathmandu', 'America/Sao_Paulo'];
+    fc.assert(
+      fc.property(fc.constantFrom(...zonesUnderTest), fc.integer({ min: Date.UTC(1990, 0, 1), max: Date.UTC(2040, 0, 1) }), (z, ts) => {
+        const plain=IANAZone.create(z).offset(ts);
+        expect(zoneOf(z).offset(ts)).toBe(plain);
+        expect(zoneOf(z).offset(ts)).toBe(plain);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+
+  it('weekdayOf equals Luxon for valid and invalid dates', async () => {
+    const { DateTime }=await import('luxon');
+    const { weekdayOf }=await import('../src/calendar/time');
+    const luxon=(d: string) => DateTime.fromISO(d, { zone: 'UTC' }).weekday % 7;
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 9999 }), fc.integer({ min: 0, max: 13 }), fc.integer({ min: 0, max: 32 }), (y, m, d) => {
+        const s=`${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const a=weekdayOf(s);
+        const b=luxon(s);
+        if(Number.isNaN(b)) expect(a).toBeNaN();
+        else expect(a).toBe(b);
+      }),
+      { numRuns: 3000 },
+    );
+    expect(weekdayOf('2026-12-06')).toBe(0);
+  });
+});

@@ -520,10 +520,11 @@ export async function getExposure(ctx: Ctx, input: { asOf?: string; window?: { f
   return { exposure: exposure({ charges, payments, disputes, customers, asOf, costOfCapitalAnnualBp, window }), customers, links, window };
 }
 
-export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; asOf?: string }): Promise<EarlyWarningsResponse> {
+export async function listEarlyWarnings(ctx: Ctx, input: { horizonDays: number; asOf?: string }, only?: { shipmentIds: ReadonlySet<string> }): Promise<EarlyWarningsResponse> {
   const asOf=await asOfNow(ctx, input.asOf);
   const ids=await ctx.repo.openContainerIds();
-  const containers=await ctx.repo.containers.getMany(ids);
+  // Internal callers (the customer portal) can restrict the work to some shipments.
+  const containers=(await ctx.repo.containers.getMany(ids)).filter((c) => !only || only.shipmentIds.has(c.shipmentId));
   const shipments=new Map((await ctx.repo.shipments.getMany([...new Set(containers.map((c) => c.shipmentId))])).map((s) => [s.id, s]));
   const customers=new Map((await ctx.repo.customers.list()).map((c) => [c.id, c]));
   const links=new Map((await ctx.repo.issueLinks.list()).map((l) => [l.shipmentId, l]));

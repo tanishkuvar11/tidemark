@@ -84,7 +84,8 @@ export async function portalShipments(ctx: Ctx): Promise<PortalShipmentsResponse
   const mine=new Set(customers.map((c) => c.id));
   const shipments=(await ctx.repo.shipments.list()).filter((s) => mine.has(s.customerId));
   const ids=new Set(shipments.map((s) => s.id));
-  const warnings=(await listEarlyWarnings(ctx, { horizonDays: 3 })).warnings.filter((w) => ids.has(w.shipmentId));
+  // Only this customer's shipments are computed (L7: at 2,000+ containers the full list was most of the time).
+  const warnings=(await listEarlyWarnings(ctx, { horizonDays: 3 }, { shipmentIds: ids })).warnings;
   const reminders=new Map(warningDigests(warnings).filter((d) => d.customerText).map((d) => [d.shipmentId, d.customerText.split('\n').slice(1).map((l) => l.replace(/^- /, ''))]));
   const ports=new Map((await ctx.repo.ports.list()).map((p) => [p.code, p.name]));
   const names=new Map(customers.map((c) => [c.id, c.name]));

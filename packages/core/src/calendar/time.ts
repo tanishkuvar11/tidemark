@@ -2,8 +2,43 @@ import { DateTime, IANAZone } from 'luxon';
 
 // All date logic goes through Luxon with explicit zones. Nothing here reads the system clock.
 
+// Performance (L7, 2,000+ containers): Luxon checks a zone name by building an Intl formatter and works out
+// a zone's UTC offset with formatToParts on every call, which dominated the engine's time. Both are pure
+// functions of their inputs, so they are cached exactly: a zone name's validity, and each (zone, instant)
+// offset. Results are identical to plain Luxon; only repeated work is skipped.
+const validZones=new Map<string, boolean>();
 export function isValidZone(zone: string): boolean {
-  return IANAZone.isValidZone(zone);
+  let v=validZones.get(zone);
+  if(v===undefined) {
+    v=IANAZone.isValidZone(zone);
+    if(validZones.size>=1000) validZones.clear();
+    validZones.set(zone, v);
+  }
+  return v;
+}
+
+const OFFSET_CACHE_LIMIT=200_000;
+class CachedZone extends IANAZone {
+  private readonly offsets=new Map<number, number>();
+  override offset(ts: number): number {
+    let v=this.offsets.get(ts);
+    if(v===undefined) {
+      v=super.offset(ts);
+      if(this.offsets.size>=OFFSET_CACHE_LIMIT) this.offsets.clear();
+      this.offsets.set(ts, v);
+    }
+    return v;
+  }
+}
+const zones=new Map<string, CachedZone>();
+/** The Luxon zone for a valid IANA name, with cached offsets (behaves exactly like IANAZone). */
+export function zoneOf(name: string): IANAZone {
+  let z=zones.get(name);
+  if(!z) {
+    z=new CachedZone(name);
+    zones.set(name, z);
+  }
+  return z;
 }
 
 /** Parses an ISO instant (must carry Z or an offset). Returns null when invalid. */
@@ -21,7 +56,7 @@ export function parseInstant(iso: string): DateTime {
 
 export function inZone(iso: string, zone: string): DateTime {
   if(!isValidZone(zone)) throw new RangeError(`Unknown IANA time zone: ${zone}`);
-  return parseInstant(iso).setZone(zone);
+  return parseInstant(iso).setZone(zoneOf(zone));
 }
 
 /**
@@ -30,7 +65,7 @@ export function inZone(iso: string, zone: string): DateTime {
  */
 export function instantFromLocal(date: string, time: string, zone: string): string {
   if(!isValidZone(zone)) throw new RangeError(`Unknown IANA time zone: ${zone}`);
-  const d=DateTime.fromISO(`${date}T${time}`, { zone });
+  const d=DateTime.fromISO(`${date}T${time}`, { zone: zoneOf(zone) });
   if(!d.isValid) throw new RangeError(`Invalid local date/time: ${date} ${time}`);
   return d.toISO({ suppressMilliseconds: true }) as string;
 }
@@ -53,6 +88,11 @@ export function addDays(date: string, days: number): string {
 
 /** 0=Sunday … 6=Saturday (JS convention, matching ChargeRule.weeklyOffDays). */
 export function weekdayOf(date: string): number {
+  // Plain YYYY-MM-DD dates take the integer path (same answer as Luxon, much faster at scale).
+  if(date.length===10) {
+    const n=epochDayOf(date);
+    if(dateOfEpochDay(n)===date) return weekdayOfEpochDay(n);
+  }
   return DateTime.fromISO(date, { zone: 'UTC' }).weekday % 7;
 }
 
