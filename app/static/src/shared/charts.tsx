@@ -1,5 +1,5 @@
 // Charts drawn by hand in SVG/HTML: no chart library, every colour a token or a validated palette value.
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Attribution, ChargeScope, CustomerContainerView, GapResult, Receipt } from '@tidemark/core';
 import { money } from './ui';
 
@@ -60,7 +60,8 @@ function dayGlyph(r: DayLike): string {
 
 function dayAria(row: { label: string }, r: DayLike): string {
   const amount=r.amountMinor>0 ? `, ${money(r.amountMinor)}` : '';
-  const what=r.status==='CHARGEABLE' ? `tier ${r.tierIndex}` : r.status==='FREE' ? 'free' : r.status==='UNPRICED' ? 'unpriced' : 'not counted';
+  // Say why a day is not counted, so the reason never depends on seeing the hatch pattern (L7).
+  const what=r.status==='CHARGEABLE' ? `tier ${r.tierIndex}` : r.status==='FREE' ? 'free' : r.status==='UNPRICED' ? 'unpriced' : r.status==='EXCLUDED_HOLIDAY' ? 'not counted (holiday)' : 'not counted (weekly off day)';
   return `${row.label}, ${r.date}, ${what}${amount}`;
 }
 
@@ -84,8 +85,53 @@ export function DayStrips<R extends DayLike=Receipt>(props: {
     }
   });
   const showDate=(_d: string, i: number) => shown.has(i);
+  // Keyboard (L7): one tab stop per strip (roving tabindex). Arrow keys move along a strip and between
+  // strips, Home and End jump to its first and last day, Enter or Space opens the day.
+  const box=useRef<HTMLDivElement>(null);
+  const [cursor, setCursor]=useState<{ ri: number; di: number } | null>(null);
+  const has=(ri: number, di: number) => rows[ri]?.receipts.has(dates[di] as string) ?? false;
+  const stopOf=(ri: number): number => {
+    if(cursor && cursor.ri===ri && has(ri, cursor.di)) return cursor.di;
+    const a=props.activeDate ? dates.indexOf(props.activeDate) : -1;
+    if(a>=0 && has(ri, a)) return a;
+    return dates.findIndex((_d, di) => has(ri, di));
+  };
+  const onKey=(e: KeyboardEvent<HTMLDivElement>) => {
+    const t=e.target as HTMLElement;
+    const ri=Number(t.dataset.ri);
+    const di=Number(t.dataset.di);
+    if(!Number.isInteger(ri) || !Number.isInteger(di) || t.dataset.ri===undefined) return;
+    const along=(from: number, step: number) => {
+      for(let d=from + step; d>=0 && d<dates.length; d+=step) if(has(ri, d)) return d;
+      return di;
+    };
+    const across=(step: number): [number, number] => {
+      for(let r=ri + step; r>=0 && r<rows.length; r+=step) {
+        if(has(r, di)) return [r, di];
+        // Nearest day of that strip when it has nothing on this date.
+        let best=-1;
+        dates.forEach((_d, x) => {
+          if(has(r, x) && (best<0 || Math.abs(x - di)<Math.abs(best - di))) best=x;
+        });
+        if(best>=0) return [r, best];
+      }
+      return [ri, di];
+    };
+    let next: [number, number] | null=null;
+    if(e.key==='ArrowRight') next=[ri, along(di, 1)];
+    else if(e.key==='ArrowLeft') next=[ri, along(di, -1)];
+    else if(e.key==='Home') next=[ri, along(-1, 1)];
+    else if(e.key==='End') next=[ri, along(dates.length, -1)];
+    else if(e.key==='ArrowDown') next=across(1);
+    else if(e.key==='ArrowUp') next=across(-1);
+    if(!next) return;
+    e.preventDefault();
+    const [nr, nd]=next;
+    setCursor({ ri: nr, di: nd });
+    box.current?.querySelector<HTMLElement>(`[data-ri="${nr}"][data-di="${nd}"]`)?.focus();
+  };
   return (
-    <div className="tm-strips" data-testid={props.testId}>
+    <div className="tm-strips" data-testid={props.testId} ref={box} onKeyDown={onKey}>
       <div className="tm-dates" aria-hidden="true">
         <span />
         <div className="tm-dates__cells">
@@ -96,13 +142,13 @@ export function DayStrips<R extends DayLike=Receipt>(props: {
           ))}
         </div>
       </div>
-      {rows.map((row) => (
+      {rows.map((row, ri) => (
         <div key={row.id} className="tm-strip" role="group" aria-label={row.label}>
           <span className="tm-strip__label" title={row.label}>
             {row.label}
           </span>
           <div className="tm-strip__cells">
-            {dates.map((d) => {
+            {dates.map((d, di) => {
               const r=row.receipts.get(d);
               if(!r) return <span key={d} className="tm-day--empty" />;
               const sel=row.side==='customer' && props.selected?.has(d);
@@ -111,7 +157,14 @@ export function DayStrips<R extends DayLike=Receipt>(props: {
                   key={d}
                   type="button"
                   className={`tm-day tm-focus ${dayClass(r)} ${sel ? 'tm-day--selected' : ''} ${props.activeDate===d ? 'tm-day--active' : ''}`}
-                  onClick={() => props.onDay(d, row)}
+                  onClick={() => {
+                    setCursor({ ri, di });
+                    props.onDay(d, row);
+                  }}
+                  onFocus={() => setCursor({ ri, di })}
+                  tabIndex={stopOf(ri)===di ? 0 : -1}
+                  data-ri={ri}
+                  data-di={di}
                   aria-label={dayAria(row, r)}
                   aria-pressed={sel || undefined}
                   title={r.explanation}

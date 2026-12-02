@@ -153,3 +153,49 @@ test.describe('resolver timeouts', () => {
     await expect(page.getByText(/Tidemark took too long to answer/).first()).toBeVisible();
   });
 });
+
+test.describe('accessibility', () => {
+  test('day strips: one tab stop per strip; arrows, Home and End move between days', async ({ page }) => {
+    await page.goto('/?surface=ledger');
+    const strips=page.getByTestId('strips');
+    await expect(strips).toBeVisible();
+    const rows=await strips.locator('[role="group"]').count();
+    await expect(strips.locator('button[tabindex="0"]')).toHaveCount(rows);
+    const first=strips.locator('[data-testid^="day-line:"]').first();
+    await first.focus();
+    const id=async () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
+    const start=await id();
+    await page.keyboard.press('ArrowRight');
+    const next=await id();
+    expect(next.startsWith('day-line:')).toBe(true);
+    expect(next.slice(-10)>start.slice(-10)).toBe(true);
+    await page.keyboard.press('ArrowLeft');
+    expect(await id()).toBe(start);
+    await page.keyboard.press('End');
+    const end=await id();
+    expect(end.slice(-10)>next.slice(-10)).toBe(true);
+    await page.keyboard.press('Home');
+    expect(await id()).toBe(start);
+    // Down moves to the next strip (line detention, then the customer strips), keeping the date when it can.
+    let moved=start;
+    for(let i=0; i<rows && !moved.startsWith('day-customer:'); i++) {
+      await page.keyboard.press('ArrowDown');
+      const now=await id();
+      expect(now.replace(/-d{4}-d{2}-d{2}$/, '')).not.toBe(moved.replace(/-d{4}-d{2}-d{2}$/, ''));
+      moved=now;
+    }
+    expect(moved).toMatch(/^day-customer:/);
+    // The focused day is the strip's tab stop now, and Enter opens its receipt.
+    await expect(page.locator(':focus')).toHaveAttribute('tabindex', '0');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('receipt')).toBeVisible();
+  });
+
+  test('day cells say why a day is not counted, not only that it is', async ({ page }) => {
+    await page.goto('/?surface=ledger');
+    await expect(page.getByTestId('strips')).toBeVisible();
+    const labels=await page.locator('[data-testid^="day-"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+    expect(labels.some((l) => /not counted \((weekly off day|holiday)/.test(l))).toBe(true);
+    expect(labels.some((l) => /, not counted(,|$)/.test(l))).toBe(false);
+  });
+});
