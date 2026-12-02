@@ -22,6 +22,7 @@ export * from './billing/customerView';
 export * from './billing/snapshot';
 export * from './billing/disputes';
 export * from './billing/warningDigest';
+export * from './graph/graphObjects';
 export * from './seed/prng';
 export * from './seed/generate';
 
