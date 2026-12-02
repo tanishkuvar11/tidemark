@@ -195,3 +195,20 @@ Docs read 2026-12-02: the `graph:connector` module reference (no Preview banner)
 - **Read back:** `getObjectByExternalId` and `getObjectIndexStatusByExternalId` for the issue panel's Teamwork Graph card. The general read API (curated and persisted Cypher queries) is Preview and new apps cannot run raw Cypher, so a "related work" view is left for later.
 - **Failure:** every graph call is best effort; an outage or rejected objects are reported in Setup and logged, never break the ledger, workflow or demo load.
 - **Scopes:** `write:object:jira`, `read:object:jira`, `delete:object:jira` (a major version; install upgrade needed).
+
+## D48. Minimum scopes (L7)
+
+Checked every REST call Tidemark makes against Atlassian's published OpenAPI specifications (`swagger-v3.v3.json`
+for Jira, `swagger.v3.json` for JSM), using the `x-atlassian-oauth2-scopes` field for each operation (the rendered
+doc pages came back empty to automated fetches).
+
+- Every classic scope in the manifest is the one the spec lists as **Current** for those operations. `serverInfo`
+  needs none.
+- `POST /rest/api/3/project` needs `manage:jira-configuration` (Current). The only narrower option is the granular
+  `write:project:jira` + `read:project:jira`, which is still **Beta**.
+- **Decision: keep `manage:jira-configuration`.** It is used only by the one-click demo project. Dropping it would put
+  40 demo issues into a judge's existing project instead of a separate `TDM` one, and Beta scopes can change before
+  the deadline. If the call is refused, Setup already falls back to "use an existing project". Revisit after
+  Codegeist: once `write:project:jira` is Current, switch to it.
+- The Teamwork Graph scopes are required by the `graph:connector` module.
+- The JSM scopes match the operations exactly; `manage:servicedesk-customer` is the only scope for organization calls.
