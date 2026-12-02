@@ -177,6 +177,9 @@
 | Robustness: empty states, inline terms validation, 2,200 containers, timeouts, graph/JSM outages | Done. Every screen ready in 0.1 to 0.5 s after the data is stored (harness `scale=big`); listEarlyWarnings 7.0 s to 0.31 s, portalShipments 2.5 s to 0.21 s (exact time-zone caches); bug-017 (silent 30-row cut) fixed with paging |
 | Accessibility | Done. Day strips: one tab stop per strip with arrows, Home and End; reasons in labels; tier 2 contrast 3.3 to 5.3:1; axe clean in both themes |
 | Security and privacy | Done. `docs/PRIVACY.md`; scopes checked against the OpenAPI specs (D48); not eligible for Runs on Atlassian because of the self-test web trigger (D49) |
-| Production deploy | Done: v2.0.0 with its own encrypted self-test token |
-| Sharing link, fresh-site install, first-run timing | Waiting on HUMAN_TODO 11 to 13 |
-| Tests | 441 unit and integration + 2 perf, 93 browser; dev self-test 20/20 |
+| Production deploy | Done (production v2.2.0 plus the first-run fix), own encrypted self-test token |
+| Sharing | Done: "Sharing with anyone", Jira; link in `docs/INSTALL_LINK.md`; personal data: No (D50); privacy page published as a Claude artifact |
+| Fresh-site install | Done on `tidemark-judge.atlassian.net` (new site, Jira + JSM trial): installed from the link; production self-test 20/20 there |
+| First run | Verified live. Found 6 clicks to the hero ledger (Jira needs two clicks to show a new issue panel); fixed with an Evidence Ledger tab on the project page: **4 clicks** (space, Tidemark, Load demo data, Open the ledger). Cold open about 16 s; demo load (40 issues and project TDM) under a minute. The "under a minute" total still needs a person timing it without automation delays |
+| Teamwork Graph on the judge site | Not connected: "Rovo is disabled on this site". Tidemark works without it (the graph card hides, Setup explains) |
+| Tests | 442 unit and integration + 2 perf, 95 browser; self-test 20/20 on development and on production |

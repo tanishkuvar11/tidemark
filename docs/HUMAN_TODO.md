@@ -64,22 +64,29 @@ Atlassian Administration → **Apps** → your site → **Connected apps** → *
 
 Production is deployed (v2.0.0, 3 Dec 2026) with its own encrypted self-test token. Nothing is installed from it yet.
 
-### 11. A second, fresh site to test the judge install (preferred)
+### ✅ 11. A second, fresh site to test the judge install (done 3 Dec: tidemark-judge.atlassian.net)
 Create a free Jira Cloud site (for example `tidemark-judge.atlassian.net`) with Jira Service Management added, logged in as
 you. If that is not possible, I can uninstall the development app from `tidemark-dev` and install production there instead
 (Forge keeps the development data for a retention period, so this is reversible).
 
-### 12. Enable sharing and copy the installation link
+### ✅ 12. Enable sharing and copy the installation link (done 3 Dec: docs/INSTALL_LINK.md)
 developer.atlassian.com/console → **Tidemark** → **Distribution** → under *Distribution controls* choose **Edit** → select
 **Sharing** (anyone with the link; "Sharing within organization" would block judges) → fill in the app details → **Save
 changes** → select **Jira** → copy the **installation link**. The link installs the production version. Only a site admin can
 use it. "Generate new link" disables the old one and cannot be undone. Paste the link to me; it goes in the README and
 SUBMISSION.
 
-### 13. Install from the link on the fresh site, then connect the graph connector
+### 13. Install from the link on the fresh site (✅ done), then connect the graph connector (needs Rovo, see 14)
 Open the link while logged in as the fresh site's admin and approve the permissions. Then repeat step 10 on that site
 (Connected apps → Tidemark → Connections → Connect). I will run the first-run flow, time it, and check that the hero
 story takes 5 clicks or fewer.
+
+### 14. Your call: turn on Rovo on tidemark-judge, and share the privacy page
+- The Teamwork Graph connector is "Not available: Rovo is disabled on this site". Turning Rovo on is a site setting
+  (Atlassian Administration → AI and Rovo). Optional: Tidemark works without it.
+- The privacy page (https://claude.ai/artifact/QmxCipsMpeY9ymJDMoHDVm) is the privacy policy and support link on the
+  install page, but it is private until you share it from its page on claude.ai. Judges will see an access error until then.
+- The JSM (Service Collection) trial on tidemark-judge is 14 days (ends about 17 Dec). Check the site's plan before judging.
 
 ## Later (no action yet)
 

@@ -230,3 +230,10 @@ either back. JSM already records the reporter of each dispute request, and the s
 earlier rows parse. Test: `l5.test.ts` D50 (no caller account ID in any table or setting after a full portal
 dispute, decision and billing snapshot). Expected-value change: the billing snapshot no longer has
 `createdBy: 'acc-admin'`.
+
+## D51. Evidence Ledger tab on the project page (L7)
+
+On a fresh site Jira hides a new issue panel until the user picks it from the issue's app actions, so the hero
+story took 6 clicks. The project page now has an Evidence Ledger tab showing the demo's hero shipment (the same
+ledger component, called with `shipmentId`), and the tour's step 2 opens it: 4 clicks from opening a space. The
+issue panel stays the everyday entry point for real shipments.
