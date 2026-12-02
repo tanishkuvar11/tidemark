@@ -3,9 +3,10 @@
 // exercises production logic end to end without Atlassian.
 //
 // URL parameters:
-//   surface=ledger|project|portal, theme=light|dark, state=loading|error, data=empty|unlinked,
+//   surface=ledger|project|portal, theme=light|dark, state=loading|error|timeout, data=empty|unlinked,
 //   issue=<key> (issue panel context; defaults to the hero shipment's issue), tab=simulator|exposure|setup,
 //   scale=big (about 2,200 containers over 900 shipments, loaded over the demo),
+//   graph=down | jsm=down (that service fails every call once the demo is set up),
 //   portal=off (leave the customer portal unconnected), graph=off (Teamwork Graph not connected), as=<accountId> (portal user; default a Brightmart
 //   customer), request=<key> (portal request page context),
 //   scenario=custNoTariff (customer terms lack a 40HC tariff) | billed (hero frozen, then an event corrected: v1 -> v2) | dispute (a portal dispute, under
@@ -99,6 +100,9 @@ const ready: Promise<string | undefined>=(async () => {
     await data(handlers.resolveDispute!({ disputeId: r.dispute.id, status: 'UNDER_REVIEW' }, ctx));
     if(scenario==='rejected') await data(handlers.resolveDispute!({ disputeId: r.dispute.id, status: 'REJECTED', note: 'The depot was open; its gate log shows other returns on both days.' }, ctx));
   }
+  // Outages after setup (L7): the graph or Jira Service Management stops answering.
+  if(params.get('graph')==='down') graph.state.fail=true;
+  if(params.get('jsm')==='down') jira.jsmDown=true;
   const meta=await repo.getMeta<{ heroShipmentId: string }>('demo');
   return meta ? (await repo.issueLinks.get(meta.heroShipmentId))?.issueKey : undefined;
 })();
@@ -106,6 +110,8 @@ const ready: Promise<string | undefined>=(async () => {
 export async function invoke<T>(name: string, payload?: unknown): Promise<T> {
   if(params.get('state')==='error') throw new Error('Simulated network failure');
   if(params.get('state')==='loading') return new Promise<T>(() => undefined);
+  // The platform's timeout: the resolver ran past Forge's 25 s limit.
+  if(params.get('state')==='timeout') throw new Error('Function invocation timed out after 25000 ms');
   const heroIssue=await ready;
   const w=window as unknown as { __seededAt?: number; __calls?: { name: string; ms: number }[] };
   w.__seededAt??=performance.now();

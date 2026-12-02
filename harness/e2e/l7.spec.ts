@@ -96,3 +96,60 @@ test.describe('inline validation of terms', () => {
     await expect(rate).not.toHaveAttribute('aria-invalid', 'true');
   });
 });
+
+test.describe('when Teamwork Graph or Jira Service Management is down', () => {
+  test('ledger: the graph card says it could not read the graph; the ledger still works', async ({ page }) => {
+    await page.goto('/?surface=ledger&graph=down');
+    await expect(page.getByTestId('ledger')).toBeVisible();
+    await expect(page.getByTestId('graph-card')).toContainText('Could not read the graph just now');
+    await expect(page.getByTestId('strips')).toBeVisible();
+  });
+
+  test('setup: publishing while the graph is down explains the failure', async ({ page }) => {
+    await page.goto('/?surface=project&tab=setup&graph=down');
+    await page.getByTestId('graph-publish').click();
+    await expect(page.getByTestId('graph-setup')).toContainText(/unavailable|could not/i);
+    await expect(page.getByTestId('graph-publish')).toBeEnabled();
+  });
+
+  test('portal: the statement explains that the service desk is unavailable and offers a retry', async ({ page }) => {
+    await page.goto('/?surface=portal&jsm=down');
+    await expect(page.getByRole('button', { name: /try again|retry/i })).toBeVisible();
+    await expect(page.locator('body')).toContainText(/unavailable|try again/i);
+    expect(await page.locator('body').innerText()).not.toMatch(/JiraError|stack|undefined|\[object/);
+  });
+
+  test('ops: a dispute decision is saved even when the reply cannot be posted to the request', async ({ page }) => {
+    await page.goto('/?surface=ledger&scenario=dispute&jsm=down');
+    const row=page.locator('[data-testid^="dispute-DSP-"]').filter({ hasText: 'TDMS-1' });
+    await row.getByRole('button', { name: 'Reject' }).click();
+    await page.getByTestId('decide-note').fill('The depot gate log shows other returns on both days.');
+    await page.getByTestId('decide-submit').click();
+    await expect(row).toContainText('Rejected');
+    await expect(page.getByText(/^Dispute rejected\. The reply could not be posted to TDMS-1 \(Jira Service Management is unavailable\), so tell the customer another way\.$/)).toBeVisible();
+  });
+
+  test('ops: daily warnings still comment on issues and list the reminders that failed', async ({ page }) => {
+    await page.goto('/?surface=project&tab=setup&jsm=down');
+    await expect(page.getByTestId('portal-setup')).toBeVisible();
+    await page.getByTestId('warnings-post').click();
+    await expect(page.getByTestId('warnings-result')).toContainText(/got a warning/);
+  });
+});
+
+test.describe('resolver timeouts', () => {
+  test("Forge's 25 s timeout is explained in words, with a retry", async ({ page }) => {
+    await page.goto('/?surface=project&tab=exposure&state=timeout');
+    await expect(page.getByText(/Tidemark took too long to answer\. Try again in a moment/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /try again|retry/i }).first()).toBeVisible();
+    expect(await page.locator('body').innerText()).not.toContain('Function invocation');
+  });
+
+  test('a call that never answers gives up after 30 s instead of loading forever', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/?surface=ledger&state=loading');
+    await expect(page.locator('.tm-skeleton').first()).toBeVisible();
+    await page.clock.runFor(31_000);
+    await expect(page.getByText(/Tidemark took too long to answer/).first()).toBeVisible();
+  });
+});

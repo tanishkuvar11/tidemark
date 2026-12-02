@@ -149,7 +149,7 @@ export function DisputeStatus({ status }: { status: Dispute['status'] }) {
 }
 
 /** Review / accept / reject buttons for one dispute; the decision note goes to the customer. */
-export function DisputeDecision({ dispute, onDone }: { dispute: Dispute; onDone: (msg: string) => void }) {
+export function DisputeDecision({ dispute, onDone }: { dispute: Dispute; onDone: (msg: string, tone?: 'success' | 'warning') => void }) {
   const [deciding, setDeciding]=useState<'ACCEPTED' | 'REJECTED' | null>(null);
   const [note, setNote]=useState('');
   const [busy, setBusy]=useState(false);
@@ -160,8 +160,9 @@ export function DisputeDecision({ dispute, onDone }: { dispute: Dispute; onDone:
     try {
       const r=await call<DisputeResponse>('resolveDispute', { disputeId: dispute.id, status, ...(n?.trim() ? { note: n.trim() } : {}) });
       setDeciding(null);
-      const told=r.notified ? ` The customer was told on ${dispute.requestKey}.` : r.notified===false ? ` Could not reach ${dispute.requestKey}: ${r.notifyError ?? 'unknown error'}.` : '';
-      onDone(`Dispute ${DISPUTE_LABEL[status].toLowerCase()}.${told}`);
+      // The decision is saved either way; if the reply did not reach the request, say so plainly (L7).
+      const told=r.notified ? ` The customer was told on ${dispute.requestKey}.` : r.notified===false ? ` The reply could not be posted to ${dispute.requestKey} (${r.notifyError ?? 'no answer from the service desk'}), so tell the customer another way.` : '';
+      onDone(`Dispute ${DISPUTE_LABEL[status].toLowerCase()}.${told}`, r.notified===false ? 'warning' : 'success');
     } catch(e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

@@ -58,7 +58,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
   const [disputeOpen, setDisputeOpen]=useState(false);
   const [eventOpen, setEventOpen]=useState(false);
   const [busy, setBusy]=useState<string | null>(null);
-  const [notice, setNotice]=useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [notice, setNotice]=useState<{ tone: 'success' | 'warning' | 'error'; text: string } | null>(null);
 
   const cmp=data.containers.find((c) => c.container.id===containerId) ?? data.containers[0];
   const totals=useMemo(() => data.containers.reduce((t, c) => ({ line: t.line + c.gap.lineTotalMinor, customer: t.customer + c.gap.customerTotalMinor, gap: t.gap + c.gap.gapMinor }), { line: 0, customer: 0, gap: 0 }), [data]);
@@ -277,8 +277,8 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
                   <td>
                     <DisputeDecision
                       dispute={d}
-                      onDone={(msg) => {
-                        setNotice({ tone: 'success', text: msg });
+                      onDone={(msg, tone) => {
+                        setNotice({ tone: tone ?? 'success', text: msg });
                         reload();
                       }}
                     />

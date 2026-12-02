@@ -92,6 +92,8 @@ export interface FakeJiraState {
   requests: { key: string; serviceDeskId: string; requestTypeId: string; summary: string; description: string; reporter: string }[];
   requestComments: Map<string, { text: string; isPublic: boolean }[]>;
   failRequests: boolean;
+  /** Every Jira Service Management call fails (an outage or a revoked scope). */
+  jsmDown: boolean;
   /** A view of the same state acting as one account (models asUser calls from a portal customer). */
   asAccount(accountId: string): JiraPort;
 }
@@ -125,6 +127,12 @@ export function createFakeJira(opts: { canCreateProjects?: boolean; existingProj
     },
     set failRequests(v: boolean) {
       state.failRequests=v;
+    },
+    get jsmDown() {
+      return state.jsmDown;
+    },
+    set jsmDown(v: boolean) {
+      state.jsmDown=v;
     },
     asAccount: (accountId: string) => make(accountId),
     async getProject(key) {
@@ -180,35 +188,43 @@ export function createFakeJira(opts: { canCreateProjects?: boolean; existingProj
       return 'https://tidemark-demo.example.net';
     },
     async listServiceDesks() {
+      jsmUp();
       return serviceDesks;
     },
     async listRequestTypes(serviceDeskId) {
+      jsmUp();
       if(!serviceDesks.some((d) => d.id===serviceDeskId)) throw new JiraError(404, 'Service desk not found');
       return requestTypes;
     },
     async listOrganizations() {
+      jsmUp();
       return [...organizations.values()].map(({ id, name }) => ({ id, name }));
     },
     async createOrganization(name) {
+      jsmUp();
       if([...organizations.values()].some((o) => o.name===name)) throw new JiraError(400, 'An organization with this name already exists.');
       const o={ id: String(nextOrg++), name, members: new Set<string>(), serviceDesks: new Set<string>() };
       organizations.set(o.id, o);
       return { id: o.id, name };
     },
     async addOrganizationToServiceDesk(serviceDeskId, organizationId) {
+      jsmUp();
       const o=organizations.get(organizationId);
       if(!o) throw new JiraError(404, 'Organization not found');
       o.serviceDesks.add(serviceDeskId);
     },
     async addUsersToOrganization(organizationId, accountIds) {
+      jsmUp();
       const o=organizations.get(organizationId);
       if(!o) throw new JiraError(404, 'Organization not found');
       for(const a of accountIds) o.members.add(a);
     },
     async organizationsOf(accountId) {
+      jsmUp();
       return [...organizations.values()].filter((o) => o.members.has(accountId)).map(({ id, name }) => ({ id, name }));
     },
     async createRequest(r) {
+      jsmUp();
       if(state.failRequests) throw new JiraError(503, 'Service desk unavailable');
       const desk=serviceDesks.find((d) => d.id===r.serviceDeskId);
       if(!desk) throw new JiraError(404, 'Service desk not found');
@@ -219,11 +235,15 @@ export function createFakeJira(opts: { canCreateProjects?: boolean; existingProj
       return { id: String(90000 + requests.length), key };
     },
     async addRequestComment(key, text, isPublic) {
+      jsmUp();
       if(state.failRequests) throw new JiraError(503, 'Service desk unavailable');
       if(!requests.some((x) => x.key===key)) throw new JiraError(404, 'Request not found');
       requestComments.set(key, [...(requestComments.get(key) ?? []), { text, isPublic }]);
     },
   });
-  const state={ failRequests: false };
+  const state={ failRequests: false, jsmDown: false };
+  const jsmUp=() => {
+    if(state.jsmDown) throw new JiraError(503, 'Jira Service Management is unavailable');
+  };
   return make('app');
 }
