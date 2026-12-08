@@ -159,7 +159,7 @@ export function GraphSetupCard() {
       </p>
       {!s.connected ? (
         <Message tone="info" title="One-time step for an admin">
-          In Atlassian Administration open <strong>Apps → your site → Connected apps → Tidemark → Connections</strong>, find <strong>Tidemark D&amp;D records</strong> under Teamwork Graph connectors, and choose <strong>Connect</strong>. Tidemark publishes the records straight away.
+          In Atlassian Administration open <strong>Apps → your site → Connected apps → Tidemark → Connections</strong>, find <strong>Tidemark D&amp;D records</strong> under Teamwork Graph connectors, and choose <strong>Connect</strong>. Tidemark publishes the records straight away. Connectors need Rovo on the site; without it the connector shows as not available, and the rest of Tidemark works as usual.
         </Message>
       ) : (
         <div className="tm-row">
