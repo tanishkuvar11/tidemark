@@ -88,6 +88,17 @@ story takes 5 clicks or fewer.
   install page, but it is private until you share it from its page on claude.ai. Judges will see an access error until then.
 - The JSM (Service Collection) trial on tidemark-judge is 14 days (ends about 17 Dec). Check the site's plan before judging.
 
+## Layer 8 (submission)
+
+### 15. Record the video
+Follow `docs/VIDEO_SCRIPT.md`. The first 30 seconds are the domain expert in his own words (talking points in the
+script). Before recording, check that Rovo search on tidemark-dev finds **MRDN-NSA-24117**; on 10 Dec the record was
+still reported NOT_INDEXED, and the script has a fallback shot. Time one uncut first run (install link to ledger) and
+note it in PROGRESS.
+
+### 16. Submit on Devpost
+Work through `docs/PRESUBMIT.md`. The form text is in `docs/SUBMISSION.md`. Deadline 23 Dec, 1:30 am IST.
+
 ## Later (no action yet)
 
 - 💤 **Teamwork Graph access (L6).** The `graph:connector` module page (Apr 2026) shows no EAP label. I'll test first and only ask you to apply if a call fails.

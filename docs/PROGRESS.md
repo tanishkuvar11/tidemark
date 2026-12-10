@@ -185,3 +185,15 @@
 | Final regression (10 Dec) | typecheck clean; 442 unit and integration + 2 perf; 99 browser (axe clean in both themes); self-test 20/20 on development and on production (tidemark-judge); read-only REST check on tidemark-dev: project TDM, 40 issues with the label and property |
 | Codegeist rules | Checked against the 2026 rules (docs/CODEGEIST_RULES.md): eligible for the Teamwork Graph bonus (writes and reads the graph) |
 | Not done in L7 | A person timing install to first ledger without automation delays (do it while recording the video); Rovo on tidemark-judge (skipped by choice; the graph is shown on tidemark-dev) |
+
+## L8 (10 Dec 2026): submission package written
+
+| Item | Status |
+|---|---|
+| `README.md` | Problem, features, Mermaid architecture, modules, Teamwork Graph use, install link, quality numbers (442 unit, 58 golden, 28 property, 99 browser, 96.8% coverage, 93.7% mutation) |
+| `docs/SUBMISSION.md` | Devpost fields, technology requirement, Teamwork Graph bonus write-up, judge testing instructions (every UI label checked against the code) |
+| `docs/VIDEO_SCRIPT.md` | 4:45 script with exact clicks and a shot list. Uses the demo's real figures (₹1,75,500 absorbed; the spec's ₹66,000 is not a figure the demo produces) |
+| `docs/PRESUBMIT.md` | Checklist; deadline 23 Dec 1:30 am IST |
+| `docs/CONNECTOR.md` | Connector documentation Atlassian requires (data scope, permissions, sync, deletion, controls) |
+| Found while writing | Apps with Teamwork Graph scopes need an organization admin to install (now in the instructions); the dev graph record is still NOT_INDEXED (video has a fallback) |
+| Waiting on the human | HUMAN_TODO 14 to 16: share the privacy page, record the video, submit |
