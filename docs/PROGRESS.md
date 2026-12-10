@@ -170,7 +170,7 @@
 | Live write | pass: connection CREATED, 130 of 130 records accepted, 0 rejected (forge logs) |
 | Live read back | pass: self-test reads the hero record and 3/3 containers from Teamwork Graph (20/20 checks); search index status NOT_INDEXED right after ingestion (indexing is asynchronous) |
 
-## L7 (in progress, 3 Dec 2026)
+## L7 GREEN (10 Dec 2026)
 
 | Item | Status |
 |---|---|
@@ -182,4 +182,6 @@
 | Fresh-site install | Done on `tidemark-judge.atlassian.net` (new site, Jira + JSM trial): installed from the link; production self-test 20/20 there |
 | First run | Verified live. Found 6 clicks to the hero ledger (Jira needs two clicks to show a new issue panel); fixed with an Evidence Ledger tab on the project page: **4 clicks** (space, Tidemark, Load demo data, Open the ledger). Cold open about 16 s; demo load (40 issues and project TDM) under a minute. The "under a minute" total still needs a person timing it without automation delays |
 | Teamwork Graph on the judge site | Not connected: "Rovo is disabled on this site". Tidemark works without it (the graph card hides, Setup explains) |
-| Tests | 442 unit and integration + 2 perf, 95 browser; self-test 20/20 on development and on production |
+| Final regression (10 Dec) | typecheck clean; 442 unit and integration + 2 perf; 99 browser (axe clean in both themes); self-test 20/20 on development and on production (tidemark-judge); read-only REST check on tidemark-dev: project TDM, 40 issues with the label and property |
+| Codegeist rules | Checked against the 2026 rules (docs/CODEGEIST_RULES.md): eligible for the Teamwork Graph bonus (writes and reads the graph) |
+| Not done in L7 | A person timing install to first ledger without automation delays (do it while recording the video); Rovo on tidemark-judge (skipped by choice; the graph is shown on tidemark-dev) |
