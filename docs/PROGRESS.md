@@ -197,3 +197,15 @@
 | `docs/CONNECTOR.md` | Connector documentation Atlassian requires (data scope, permissions, sync, deletion, controls) |
 | Found while writing | Apps with Teamwork Graph scopes need an organization admin to install (now in the instructions); the dev graph record is still NOT_INDEXED (video has a fallback) |
 | Waiting on the human | HUMAN_TODO 14 to 16: share the privacy page, record the video, submit |
+
+## Demo film and final check (22 Dec 2026)
+
+| Item | Status |
+|---|---|
+| Demo film | `video/tidemark-demo.mp4`, 3:54, 1080p30, -14.1 LUFS, captions and thumbnail made. Not judged by ear yet |
+| US dollars and international ports | Deployed to development and production; self-tests 20/20 on both |
+| Browser suite | 99/99 on the final version |
+| Rules | Checklist in `docs/CODEGEIST_RULES.md` |
+| tidemark-judge | Runs the new version but still holds the old demo data (rupees, old ports) until the demo is removed and loaded again |
+| Search index | Development graph records still NOT_INDEXED, so the film does not show Rovo search |
+| Waiting on the human | Share the privacy page, upload the video, submit |
