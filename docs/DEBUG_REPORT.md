@@ -1,6 +1,6 @@
 # Tidemark debug and hardening pass
 
-Adversarial QA pass over every built layer (L0 to L5), run 2026-11-30 to 2026-12-01 against `BUILD_PROMPT.md`. No new features were built; every bug got a failing test first, a root-cause fix, and its own commit (`fix(bug-NNN)`).
+Adversarial QA pass over every built layer (L0 to L5), run 2026-11-30 to 2026-12-01 against the project specification. No new features were built; every bug got a failing test first, a root-cause fix, and its own commit (`fix(bug-NNN)`).
 
 ## Summary
 
