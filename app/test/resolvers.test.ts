@@ -57,7 +57,7 @@ describe('getContainerLedger / compare', () => {
   it('returns the hero shipment with both ledgers, gap and attribution', async () => {
     const res=ok(await h.getContainerLedger({ shipmentId: demo.hero.shipmentId }));
     expect(res.asOf).toBe(demo.asOf);
-    expect(res.shipment.blNumber).toBe('MRDN-NSA-24117');
+    expect(res.shipment.blNumber).toBe('MRDN-LAX-24117');
     expect(res.customer?.name).toBe('Brightmart Retail');
     const hero=res.containers.find((c) => c.container.id===demo.hero.containerId)!;
     expect(hero.gap.gapMinor).toBe(58_500);
@@ -105,14 +105,14 @@ describe('getContainerLedger / compare', () => {
 describe('getHeatmapInputs', () => {
   it('defaults to the hero story and returns observed dwell times', async () => {
     const r=ok(await h.getHeatmapInputs({}));
-    expect([r.lineTerms.id, r.customerTerms.id, r.port.code]).toEqual(['LT-MRD', 'CT-BRT', 'INNSA']);
+    expect([r.lineTerms.id, r.customerTerms.id, r.port.code]).toEqual(['LT-MRD', 'CT-BRT', 'USLAX']);
     expect(r.customerReason).toMatch(/Brightmart negotiated/);
     expect(r.dwell.length).toBeGreaterThanOrEqual(5);
     expect(r.options.customers).toHaveLength(4);
     expect(r.holidayCalendar?.illustrative).toBe(true);
   });
   it('resolves other combinations, including the at-actuals customer', async () => {
-    const r=ok(await h.getHeatmapInputs({ customerId: 'CU-KST', lineId: 'LN-CBS', portCode: 'INMUN' }));
+    const r=ok(await h.getHeatmapInputs({ customerId: 'CU-KST', lineId: 'LN-CBS', portCode: 'NLRTM' }));
     expect(r.customerTerms.mode).toBe('AT_ACTUALS');
     expect(r.lineTerms.id).toBe('LT-CBS');
   });

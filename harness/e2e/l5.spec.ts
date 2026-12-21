@@ -11,8 +11,8 @@ const demo=generateDemo();
 const hero=demo.shipments.find((s) => s.id===demo.hero.shipmentId)!;
 const usd=(minor: number) => `$${(minor / 100).toLocaleString('en-US')}`;
 // Line-side totals of the hero shipment, computed with the core: none may ever reach the portal page.
-const port=demo.ports.find((p) => p.code==='INNSA')!;
-const heroGaps=hero.containerIds.map((id) => compareTerms({ container: demo.containers.find((c) => c.id===id)!, events: demo.events.filter((e) => e.containerId===id), port, holidayCalendar: calendarFor(demo, 'INNSA')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }));
+const port=demo.ports.find((p) => p.code==='USLAX')!;
+const heroGaps=hero.containerIds.map((id) => compareTerms({ container: demo.containers.find((c) => c.id===id)!, events: demo.events.filter((e) => e.containerId===id), port, holidayCalendar: calendarFor(demo, 'USLAX')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }));
 const lineTotal=heroGaps.reduce((s, g) => s + g.lineTotalMinor, 0);
 const customerTotal=heroGaps.reduce((s, g) => s + g.customerTotalMinor, 0);
 

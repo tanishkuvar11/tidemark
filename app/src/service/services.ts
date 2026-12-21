@@ -514,7 +514,7 @@ export async function getExposure(ctx: Ctx, input: { asOf?: string; window?: { f
   const asOf=await asOfNow(ctx, input.asOf);
   const [charges, payments, disputes, customers]=await Promise.all([ctx.repo.charges.list(), ctx.repo.payments.list(), ctx.repo.disputes.list(), ctx.repo.customers.list()]);
   const costOfCapitalAnnualBp=(await ctx.repo.getMeta<number>('costOfCapitalAnnualBp')) ?? 1200;
-  const window=input.window ?? quarterOf(localDate(asOf, 'Asia/Kolkata'));
+  const window=input.window ?? quarterOf(localDate(asOf, 'UTC'));
   const shipments=new Map((await ctx.repo.shipments.list()).map((s) => [s.id, s]));
   const issueLinks=new Map((await ctx.repo.issueLinks.list()).map((l) => [l.shipmentId, l.issueKey]));
   const links: ExposureResponse['links']={};

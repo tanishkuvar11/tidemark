@@ -257,7 +257,7 @@ describe('customer portal: disputes end to end', () => {
 });
 
 describe('scheduled early warnings (trigger handler, fixed asOf)', () => {
-  const asOf='2026-12-15T03:30:00.000Z'; // 09:00 IST, the demo clock
+  const asOf=demo.asOf; // the demo clock
 
   it('posts one comment per shipment, records what was posted, and never repeats it', async () => {
     const { h, jira }=await world();

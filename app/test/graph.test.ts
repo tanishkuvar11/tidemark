@@ -66,7 +66,7 @@ describe('Teamwork Graph sync', () => {
     const issueKey=(await repo.issueLinks.get(demo.hero.shipmentId))!.issueKey;
     const r=ok<GraphRecordResponse>(await h.graphRecord!({}, { ...admin, issueKey }));
     expect(r).toMatchObject({ connected: true, found: true, indexStatus: 'INDEXED', containersFound: 3, containersTotal: 3 });
-    expect(r.displayName).toMatch(/^D&D record · BL MRDN-NSA-24117/);
+    expect(r.displayName).toMatch(/^D&D record · BL MRDN-LAX-24117/);
   });
 
   it('degrades gracefully: not connected, an outage, rejected objects', async () => {

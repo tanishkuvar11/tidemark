@@ -20,7 +20,7 @@ line charges the forwarder by the day. The forwarder pays the line now and recov
 later, under a **different contract**: different free days, different rates, different counting rules (calendar or
 working days, holidays, when the clock starts). Nobody sees the mismatch until the invoices disagree.
 
-In Tidemark's demo, one shipment of three 40-foot containers at Nhava Sheva cost the forwarder **$2,625** in line
+In Tidemark's demo, one shipment of three 40-foot containers at Los Angeles cost the forwarder **$2,625** in line
 charges, of which only **$870** can be billed to the customer. The forwarder absorbs **$1,755**, and on one
 container alone **$585**. Every figure has a day-by-day receipt.
 

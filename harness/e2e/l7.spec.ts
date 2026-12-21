@@ -208,7 +208,7 @@ test.describe('first run: the hero story in five clicks or fewer', () => {
     await page.getByTestId('open-ledger').click(); // click 4
     const ledger=page.getByTestId('ledger');
     await expect(ledger).toBeVisible();
-    await expect(ledger).toContainText('MRDN-NSA-24117');
+    await expect(ledger).toContainText('MRDN-LAX-24117');
     await expect(page.getByTestId('strips')).toBeVisible();
     await expect(page.getByTestId('tab-ledger')).toHaveAttribute('aria-selected', 'true');
   });

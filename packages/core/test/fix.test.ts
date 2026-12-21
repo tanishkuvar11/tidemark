@@ -4,8 +4,8 @@ import { calendarFor, compareTerms, dwellPercentile, fixTheQuote, generateDemo, 
 const demo=generateDemo();
 const line=demo.terms.find((t) => t.id==='LT-MRD')!;
 const cust=demo.terms.find((t) => t.id==='CT-BRT')!;
-const port=demo.ports.find((p) => p.code==='INNSA')!;
-const base={ dischargeAt: '2026-12-07T09:30:00+05:30', containerType: '40HC', port, holidayCalendar: calendarFor(demo, 'INNSA')! };
+const port=demo.ports.find((p) => p.code==='USLAX')!;
+const base={ dischargeAt: '2026-12-07T09:30:00-08:00', containerType: '40HC', port, holidayCalendar: calendarFor(demo, 'USLAX')! };
 
 describe('normalizeTiers', () => {
   it('drops tiers inside free time and prices identically', () => {

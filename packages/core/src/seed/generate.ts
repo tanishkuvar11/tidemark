@@ -27,7 +27,7 @@ import { Rng } from './prng';
 
 // All names are fictional. Ports and time zones are real places; holiday tables are illustrative.
 
-export const DEMO_DEFAULT_AS_OF='2026-12-15T09:00:00+05:30';
+export const DEMO_DEFAULT_AS_OF='2026-12-15T09:00:00-08:00';
 export const DEMO_DEFAULT_SEED=20261222;
 
 export interface DemoDataset {
@@ -66,29 +66,22 @@ export type Profile=
 // ---------- reference data ----------
 
 const PORTS: Port[]=[
-  { code: 'INNSA', name: 'Nhava Sheva (JNPT)', timeZone: 'Asia/Kolkata', holidayCalendarId: 'HOL-INNSA' },
-  { code: 'INMUN', name: 'Mundra', timeZone: 'Asia/Kolkata', holidayCalendarId: 'HOL-INMUN' },
-  { code: 'INMAA', name: 'Chennai', timeZone: 'Asia/Kolkata', holidayCalendarId: 'HOL-INMAA' },
+  { code: 'USLAX', name: 'Los Angeles', timeZone: 'America/Los_Angeles', holidayCalendarId: 'HOL-USLAX' },
+  { code: 'NLRTM', name: 'Rotterdam', timeZone: 'Europe/Amsterdam', holidayCalendarId: 'HOL-NLRTM' },
+  { code: 'SGSIN', name: 'Singapore', timeZone: 'Asia/Singapore', holidayCalendarId: 'HOL-SGSIN' },
 ];
-const PORT_SHORT: Record<string, string>={ INNSA: 'NSA', INMUN: 'MUN', INMAA: 'MAA' };
+const PORT_SHORT: Record<string, string>={ USLAX: 'LAX', NLRTM: 'RTM', SGSIN: 'SIN' };
 
-const NATIONAL: [string, string][]=[
-  ['2026-08-15', 'Independence Day'],
-  ['2026-10-02', 'Gandhi Jayanti'],
-  ['2026-11-09', 'Diwali (illustrative)'],
-  ['2026-12-25', 'Christmas'],
-  ['2027-01-26', 'Republic Day'],
-  ['2027-03-22', 'Holi (illustrative)'],
-];
-const REGIONAL: Record<string, [string, string][]>={
-  INNSA: [['2027-02-19', 'Shivaji Jayanti (illustrative)']],
-  INMUN: [['2027-01-14', 'Uttarayan (illustrative)']],
-  INMAA: [['2027-01-15', 'Pongal (illustrative)']],
+/** Public holidays near the demo period. Illustrative: a real deployment uses each port's published calendar. */
+const HOLIDAYS: Record<string, [string, string][]>={
+  USLAX: [['2026-09-07', 'Labor Day'], ['2026-11-11', 'Veterans Day'], ['2026-11-26', 'Thanksgiving Day'], ['2026-12-25', 'Christmas Day'], ['2027-01-01', "New Year's Day"]],
+  NLRTM: [['2026-12-25', 'Christmas Day'], ['2026-12-26', 'Second Christmas Day'], ['2027-01-01', "New Year's Day"], ['2027-03-29', 'Easter Monday']],
+  SGSIN: [['2026-08-10', 'National Day (observed)'], ['2026-12-25', 'Christmas Day'], ['2027-01-01', "New Year's Day"]],
 };
 
 function holidayCalendars(): HolidayCalendar[] {
   return PORTS.map((p) => {
-    const all=[...NATIONAL, ...(REGIONAL[p.code] ?? [])].sort((a, b) => (a[0]<b[0] ? -1 : 1));
+    const all=HOLIDAYS[p.code] ?? [];
     return { id: p.holidayCalendarId as string, name: `${p.name} holidays (illustrative)`, dates: all.map((h) => h[0]), names: Object.fromEntries(all), illustrative: true };
   });
 }
@@ -283,8 +276,6 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
   const terms=TERMS.map((t) => TermsSchema.parse(t));
   const calendars=holidayCalendars();
   const calById=new Map(calendars.map((c) => [c.id, c]));
-  const now=inZone(asOf, 'Asia/Kolkata');
-  const today=now.startOf('day');
 
   const shipments: Shipment[]=[];
   const containers: Container[]=[];
@@ -298,23 +289,25 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
   let payN=0;
   let dspN=0;
 
-  const at=(day: DateTime, hour: number, minute: number): string => {
-    let t=day.set({ hour, minute, second: 0, millisecond: 0 });
-    if(t.toMillis()>now.toMillis()) t=now.minus({ minutes: 30 });
-    return t.toISO({ suppressMilliseconds: true }) as string;
-  };
-
   const SHIPMENTS=opts.shipments ?? 40;
   for(let i=0; i<SHIPMENTS; i++) {
     const hero=i===0;
     const customerId=hero ? 'CU-BRT' : (CUSTOMER_CYCLE[i % CUSTOMER_CYCLE.length] as string);
     const line=hero ? (LINES[0] as (typeof LINES)[number]) : customerId==='CU-BRT' ? (rng.chance(0.7) ? LINES[0] : LINES[1]) as (typeof LINES)[number] : rng.pick(LINES);
     const port=hero ? (PORTS[0] as Port) : rng.pick(PORTS);
+    // Each port keeps its own local time: events happen on that port's calendar.
+    const now=inZone(asOf, port.timeZone);
+    const today=now.startOf('day');
+    const at=(day: DateTime, hour: number, minute: number): string => {
+      let t=day.set({ hour, minute, second: 0, millisecond: 0 });
+      if(t.toMillis()>now.toMillis()) t=now.minus({ minutes: 30 });
+      return t.toISO({ suppressMilliseconds: true }) as string;
+    };
     const cycled=PROFILE_CYCLE[i % PROFILE_CYCLE.length] as Profile;
     // A 180-day-credit customer has rarely paid yet: its closed containers sit in the float.
     const profile: Profile=hero ? 'HERO' : customerId==='CU-LTS' && cycled==='COLLECTED' ? 'BILLED_UNPAID' : cycled;
     const shipmentId=`SHP-${String(i + 1).padStart(3, '0')}`;
-    const bl=hero ? 'MRDN-NSA-24117' : `${line.code}-${PORT_SHORT[port.code]}-${rng.int(20000, 29999)}`;
+    const bl=hero ? 'MRDN-LAX-24117' : `${line.code}-${PORT_SHORT[port.code]}-${rng.int(20000, 29999)}`;
     const voyage=`${line.vessel} ${rng.int(201, 248)}${rng.pick(['W', 'E'])}`;
 
     const lineRes=resolveTerms(terms, { party: 'LINE', counterpartyId: line.id, portCode: port.code, onDate: today.minus({ days: 60 }).toISODate() as string });
@@ -465,7 +458,7 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
       customerTermsId: 'CT-BRT',
       customerId: 'CU-BRT',
       lineId: 'LN-MRD',
-      portCode: 'INNSA',
+      portCode: 'USLAX',
     },
   };
 }

@@ -296,7 +296,7 @@ function Ledger({ data, reload }: { data: LedgerResponse; reload: () => void }) 
       {eventOpen && (
         <CorrectEventModal
           cmp={cmp}
-          timeZone={data.port?.timeZone ?? 'Asia/Kolkata'}
+          timeZone={data.port?.timeZone ?? 'UTC'}
           onClose={() => setEventOpen(false)}
           onDone={(msg) => {
             setEventOpen(false);

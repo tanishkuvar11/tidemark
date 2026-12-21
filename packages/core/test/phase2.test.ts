@@ -65,17 +65,17 @@ describe('exposure invariants on the demo data', () => {
 });
 
 describe('early warnings at the boundaries', () => {
-  const port=demo.ports.find((p) => p.code==='INNSA')!;
+  const port=demo.ports.find((p) => p.code==='USLAX')!;
   const flat=(free: number): Terms =>
     TermsSchema.parse({ id: 'T', name: 'Line', party: 'LINE', kind: 'DEFAULT', validFrom: '2020-01-01', rules: [{ scope: 'DEMURRAGE', startEvent: 'DISCHARGED', endEvent: 'GATE_OUT_FULL', freeDays: free, currency: 'INR', tiersByContainerType: { '40HC': [{ fromDay: 1, toDay: free || 1, ratePerDayMinor: free ? 0 : 100000 }, { fromDay: (free || 1) + 1, toDay: null, ratePerDayMinor: 100000 }] } }], billing: { creditDays: 0, invoiceTrigger: 'ON_EMPTY_RETURN' } });
   const ctx=(dischargeDay: string, free: number, events=true) => ({
     container: { id: 'K', type: '40HC', shipmentId: 'S' },
     // 08:00: before the 09:00 asOf, so the discharge has happened (a later discharge today has not).
-    events: events ? [{ id: 'e1', containerId: 'K', kind: 'DISCHARGED', at: `${dischargeDay}T08:00:00+05:30`, source: 'manual' } as ContainerEvent] : [],
+    events: events ? [{ id: 'e1', containerId: 'K', kind: 'DISCHARGED', at: `${dischargeDay}T08:00:00-08:00`, source: 'manual' } as ContainerEvent] : [],
     port,
     lineTerms: flat(free),
   });
-  const asOf='2026-12-15T09:00:00+05:30'; // Tue 15 Dec; horizon 3 days covers 16, 17, 18 Dec
+  const asOf='2026-12-15T09:00:00-08:00'; // Tue 15 Dec; horizon 3 days covers 16, 17, 18 Dec
 
   it('first chargeable day exactly at the horizon is warned; one day later is not', () => {
     // 3 free days from Tue 15: 15, 16, 17 free; first chargeable Fri 18 = today + 3.

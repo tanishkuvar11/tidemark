@@ -10,6 +10,7 @@ import {
   scenarioEvents,
   type FixResult,
   type Terms,
+  instantFromLocal,
 } from '@tidemark/core';
 import type { HeatmapInputsResponse, UpsertTermsResponse } from '@tidemark/contracts';
 import { call } from '../shared/api';
@@ -60,8 +61,8 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
     // A Monday 09:30 in the port's zone near the demo clock keeps the weekday pattern realistic.
     const d=new Date(`${inputs.asOf.slice(0, 10)}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return `${d.toISOString().slice(0, 10)}T09:30:00+05:30`;
-  }, [inputs.asOf]);
+    return instantFromLocal(d.toISOString().slice(0, 10), '09:30', inputs.port.timeZone);
+  }, [inputs.asOf, inputs.port.timeZone]);
   const base=useMemo(() => ({ dischargeAt, containerType: type, port: inputs.port, ...(inputs.holidayCalendar ? { holidayCalendar: inputs.holidayCalendar } : {}) }), [dischargeAt, type, inputs]);
   const hm=useMemo(() => heatmap(line, customer, base), [line, customer, base]);
   const target=useMemo(() => dwellPercentile(inputs.dwell, 80), [inputs.dwell]);

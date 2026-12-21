@@ -6,8 +6,8 @@ exports[`generateDemo > snapshot: the dataset fingerprint is stable 1`] = `
   "containers": 90,
   "disputes": 14,
   "events": 194,
-  "hash": "2ca791ec",
+  "hash": "b7f43f55",
   "hero": "MRDU9261111",
-  "payments": 50,
+  "payments": 51,
 }
 `;

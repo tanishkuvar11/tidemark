@@ -119,9 +119,9 @@ the customer portal) and Rovo (for the Teamwork Graph connector).
    *Manage Jira global settings*, is used only to create the demo project; if it is refused, Setup asks you to pick an
    existing project instead.)
 2. **Load the demo:** open any space, select its **Tidemark** tab, then **Load demo data**. It takes about 20 seconds
-   and creates a project **TDM** with one issue per shipment (40 shipments at three Indian ports; all names fictional).
+   and creates a project **TDM** with one issue per shipment (40 shipments at three ports: Los Angeles, Rotterdam and Singapore; all names fictional).
 3. **Take the tour** shown after loading:
-   - **Open the ledger:** the featured shipment, BL MRDN-NSA-24117. Click any day for its receipt and **Why?** for the
+   - **Open the ledger:** the featured shipment, BL MRDN-LAX-24117. Click any day for its receipt and **Why?** for the
      breakdown of the $1,755 loss.
    - **Gap Simulator:** change Brightmart's free days or a rate and watch the loss map; try **Fix the quote**.
    - **Dispute:** on the ledger, choose **Raise dispute on days…**, pick two charged customer days, then **Continue** and give a reason.
@@ -134,7 +134,7 @@ the customer portal) and Rovo (for the Teamwork Graph connector).
    decision you make on the ledger is posted back to it.
 5. **Teamwork Graph (optional, needs Rovo):** in Atlassian Administration open **Apps**, your site, **Connected apps**,
    **Tidemark**, **Connections**, find **Tidemark D&D records** and choose **Connect**. Tidemark publishes its records
-   immediately; **Setup** shows the result and the ledger shows the Teamwork Graph card. Search for "MRDN-NSA-24117" in
+   immediately; **Setup** shows the result and the ledger shows the Teamwork Graph card. Search for "MRDN-LAX-24117" in
    Rovo once indexing completes.
 6. **Daily early warnings:** run automatically each day; **Setup** has **Preview today's warnings** to see them now.
 

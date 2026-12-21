@@ -10,7 +10,7 @@ const outDir=fileURLToPath(new URL('../../docs/screens/debug/', import.meta.url)
 mkdirSync(outDir, { recursive: true });
 const demo=generateDemo();
 // The simulator's synthetic discharge time (same constant as the L4 simulator test).
-const SIM_DISCHARGE='2026-12-14T09:30:00+05:30';
+const SIM_DISCHARGE='2026-12-14T09:30:00-08:00';
 
 const VIEWS: [string, string][]=[
   ['ledger', '/?surface=ledger'],

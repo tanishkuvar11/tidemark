@@ -9,7 +9,7 @@ Aim to submit by **Monday 21 Dec, 10:00 pm IST**. Devpost does not allow changes
 - [ ] The **installation link** (`docs/INSTALL_LINK.md`) works **when logged out of the dev account**: open it in a private
       window, sign in with a different Atlassian account that is an organization admin of a test site, and install.
       Re-check this after the final production deploy. Do not click "Generate new link": it disables the current one.
-- [ ] On that site: a space's **Tidemark** tab → **Load demo data** → **Open the ledger** shows BL MRDN-NSA-24117.
+- [ ] On that site: a space's **Tidemark** tab → **Load demo data** → **Open the ledger** shows BL MRDN-LAX-24117.
 - [ ] Distribution status is still **Sharing with anyone** (developer console → Tidemark → Distribution).
 - [ ] The **privacy page** (https://claude.ai/artifact/QmxCipsMpeY9ymJDMoHDVm) is shared so anyone with the link can open it;
       the install page uses it for the privacy policy and support contact. Check it in a private window.

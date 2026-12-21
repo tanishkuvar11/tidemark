@@ -71,7 +71,7 @@ describe('generateDemo', () => {
     expect(demo.containers.length).toBeGreaterThanOrEqual(80);
     expect(demo.containers.length).toBeLessThanOrEqual(120);
     expect(demo.holidayCalendars.every((h) => h.illustrative)).toBe(true);
-    expect(demo.ports.every((p) => p.timeZone==='Asia/Kolkata')).toBe(true);
+    expect(demo.ports.map((p) => p.timeZone)).toEqual(['America/Los_Angeles', 'Europe/Amsterdam', 'Asia/Singapore']);
   });
 
   it('keeps every event at or before the demo clock, in order per container', () => {
@@ -126,10 +126,10 @@ describe('generateDemo', () => {
     expect(ex.byCustomer.find((c) => c.customerId==='CU-LTS')?.outstandingMinor).toBeGreaterThan(0);
   });
 
-  it('hero story: Brightmart × Meridian at Nhava Sheva, a clear explainable loss', () => {
+  it('hero story: Brightmart × Meridian at Los Angeles, a clear explainable loss', () => {
     const { base, line, cust, cmp }=heroCompare(demo);
     const s=demo.shipments.find((x) => x.id===demo.hero.shipmentId)!;
-    expect(s.blNumber).toBe('MRDN-NSA-24117');
+    expect(s.blNumber).toBe('MRDN-LAX-24117');
     expect(s.containerIds).toHaveLength(3);
     expect(cmp.confidence).toBe('COMPLETE');
     // Hand-check of the hero (discharge Mon 26 Oct 2026 09:30, gate-out Sat 7 Nov 14:00, empty return Sat 21 Nov 11:00):
@@ -138,7 +138,7 @@ describe('generateDemo', () => {
     // Line total $875.
     expect(cmp.lineLedger.charges.map((c) => c.totalMinor)).toEqual([66_000, 21_500]);
     // Customer demurrage (working days; Sun Nov 1 excluded): 12 counted days, 7 free, days 8–12 at $50 = $250.
-    // Customer detention (working days; Sun Nov 8, Diwali Mon Nov 9 and Sun Nov 15 excluded): 12 counted, 10 free, days 11–12 at $20 = $40.
+    // Customer detention (working days; Sun Nov 8, Veterans Day Wed Nov 11 and Sun Nov 15 excluded): 12 counted, 10 free, days 11–12 at $20 = $40.
     expect(cmp.customerLedger.charges.map((c) => c.totalMinor)).toEqual([25_000, 4_000]);
     expect(cmp.gapMinor).toBe(58_500); // $585
     const a=attributeGap(line, cust, (v) => compareTerms({ ...base, lineTerms: line, customerTerms: v }).gapMinor, 'USD');

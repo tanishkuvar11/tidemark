@@ -12,7 +12,7 @@ export const ISODateSchema=z
 /** An instant with an explicit zone: trailing Z or ±hh:mm. Naive local times are rejected. */
 export const ISOInstantSchema=z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/, 'Expected ISO-8601 with a zone offset, e.g. 2026-12-01T10:00:00+05:30')
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/, 'Expected ISO-8601 with a zone offset, e.g. 2026-12-01T10:00:00-08:00')
   .refine((s) => DateTime.fromISO(s, { setZone: true }).isValid, 'Not a valid instant');
 
 export const IanaZoneSchema=z.string().refine((s) => IANAZone.isValidZone(s), 'Unknown IANA time zone');
@@ -22,7 +22,7 @@ export const MinorAmountSchema=z.number().int('Amounts are integers in minor uni
 // ---------- reference data ----------
 
 export const PortSchema=z.object({
-  code: z.string().regex(/^[A-Z]{2}[A-Z0-9]{3}$/, 'Expected a UN/LOCODE such as INNSA'),
+  code: z.string().regex(/^[A-Z]{2}[A-Z0-9]{3}$/, 'Expected a UN/LOCODE such as USLAX'),
   name: z.string().min(1),
   timeZone: IanaZoneSchema,
   holidayCalendarId: z.string().optional(),

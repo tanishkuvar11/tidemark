@@ -249,3 +249,11 @@ of a fixed rupee sign, and Fix the quote suggests whole dollars (whole 50-rupee 
 Expected-value changes: demo-derived amounts in `seed`, `billing`, `fix`, `l5`, `resilience`, `resolvers` and the
 Playwright specs, each divided by 100. The Shapley parts of the hero container are $272, $207 and $106 because they
 round to whole dollars. The mixed-currency tests use EUR as the foreign currency.
+
+## D53. International demo ports (22 Dec)
+
+The demo ports are now Los Angeles (USLAX), Rotterdam (NLRTM) and Singapore (SGSIN), each with its own time zone and
+public holidays (illustrative). The demo clock is Tue 15 Dec 2026, 09:00 in Los Angeles. The hero shipment
+(MRDN-LAX-24117) keeps its dates and every amount: Veterans Day (Wed 11 Nov) falls inside the customer's free days, so
+the working-day count is the same as before. The simulator now starts its scenarios at 09:30 in the chosen port's own
+time zone. Expected-value changes: port codes and names, the demo clock, and the dataset fingerprint.

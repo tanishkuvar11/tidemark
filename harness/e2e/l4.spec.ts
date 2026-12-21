@@ -12,8 +12,8 @@ const demo=generateDemo();
 const heroShipmentGap=demo.containers
   .filter((c) => c.shipmentId===demo.hero.shipmentId)
   .reduce((sum, c) => {
-    const port=demo.ports.find((p) => p.code==='INNSA')!;
-    return sum + compareTerms({ container: c, events: demo.events.filter((e) => e.containerId===c.id), port, holidayCalendar: calendarFor(demo, 'INNSA')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }).gapMinor;
+    const port=demo.ports.find((p) => p.code==='USLAX')!;
+    return sum + compareTerms({ container: c, events: demo.events.filter((e) => e.containerId===c.id), port, holidayCalendar: calendarFor(demo, 'USLAX')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }).gapMinor;
   }, 0);
 const usd=(minor: number) => `$${(minor / 100).toLocaleString('en-US')}`;
 
@@ -100,7 +100,7 @@ test.describe('interactions', () => {
     await expect(drawer.getByTestId('receipt-line-DEMURRAGE').getByTestId('receipt-explanation')).toHaveText('Day 5 of demurrage (Fri 30 Oct 2026): tier 2 (days 5–10) at $65/day under Meridian Line D&D tariff 2026 §4.2.');
     await expect(drawer.getByTestId('receipt-customer-DEMURRAGE').getByTestId('receipt-explanation')).toContainText('Day 5 of demurrage (Fri 30 Oct 2026): free');
     await expect(drawer.getByTestId('receipt-gap')).toHaveText('+$65');
-    await expect(drawer).toContainText('Discharged · Mon 26 Oct, 09:30 · MRDN-NSA-24117/D');
+    await expect(drawer).toContainText('Discharged · Mon 26 Oct, 09:30 · MRDN-LAX-24117/D');
     await shot(page, 'ledger-receipt');
   });
 
@@ -161,7 +161,7 @@ test.describe('interactions', () => {
     const line=normalizeTerms(demo.terms.find((t) => t.id==='LT-MRD')!);
     const cust=normalizeTerms(demo.terms.find((t) => t.id==='CT-BRT')!);
     const edited={ ...cust, rules: cust.rules.map((r) => (r.scope==='DEMURRAGE' ? { ...r, freeDays: 4 } : r)) };
-    const base={ dischargeAt: '2026-12-14T09:30:00+05:30', containerType: '40HC', port: demo.ports[0]!, holidayCalendar: calendarFor(demo, 'INNSA')! };
+    const base={ dischargeAt: '2026-12-14T09:30:00-08:00', containerType: '40HC', port: demo.ports[0]!, holidayCalendar: calendarFor(demo, 'USLAX')! };
     const hm=heatmap(line, edited, base);
     expect(after).toBe(hm.gap[14]![12]);
     const s=scenarioEvents({ ...base, pickupOffsetDays: 12, returnOffsetDays: 14 });

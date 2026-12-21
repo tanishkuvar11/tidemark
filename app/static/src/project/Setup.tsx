@@ -78,7 +78,7 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'ledger' |
         {!s.demoLoaded ? (
           <>
             <p style={{ margin: 0 }}>
-              Loads 40 shipments (about 100 containers) at Nhava Sheva, Mundra and Chennai, with fictional lines and customers, and creates one Jira issue per shipment in a <strong>TDM</strong> project. Takes about 20 seconds.
+              Loads 40 shipments (about 100 containers) at Los Angeles, Rotterdam and Singapore, with fictional lines and customers, and creates one Jira issue per shipment in a <strong>TDM</strong> project. Takes about 20 seconds.
             </p>
             <div>
               <Button appearance="primary" onClick={() => load()} disabled={running} testId="load-demo">
@@ -143,7 +143,7 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'ledger' |
               </Button>
             </li>
             <li>
-              <strong>Evidence Ledger.</strong> Every charged day on BL MRDN-NSA-24117 with its receipt, and a &ldquo;Why?&rdquo; that explains the $1,755 loss.{' '}
+              <strong>Evidence Ledger.</strong> Every charged day on BL MRDN-LAX-24117 with its receipt, and a &ldquo;Why?&rdquo; that explains the $1,755 loss.{' '}
               <Button appearance="primary" onClick={() => onGo('ledger')} testId="open-ledger">
                 Open the ledger
               </Button>

@@ -96,9 +96,9 @@ describe('linking the demo to Jira', () => {
 
   it('formats issue summaries like the brief', () => {
     const s=demo.shipments.find((x) => x.id===demo.hero.shipmentId)!;
-    expect(issueSummary(s, demo.containers.filter((c) => c.shipmentId===s.id), 'Brightmart Retail')).toBe('BL MRDN-NSA-24117 · 3×40HC · Brightmart Retail');
+    expect(issueSummary(s, demo.containers.filter((c) => c.shipmentId===s.id), 'Brightmart Retail')).toBe('BL MRDN-LAX-24117 · 3×40HC · Brightmart Retail');
     const mixed=[{ id: 'a', type: '20GP', shipmentId: 'x' }, { id: 'b', type: '40HC', shipmentId: 'x' }, { id: 'c', type: '40HC', shipmentId: 'x' }];
-    expect(issueSummary(s, mixed, 'X')).toBe('BL MRDN-NSA-24117 · 2×40HC + 1×20GP · X');
+    expect(issueSummary(s, mixed, 'X')).toBe('BL MRDN-LAX-24117 · 2×40HC + 1×20GP · X');
   });
 });
 
