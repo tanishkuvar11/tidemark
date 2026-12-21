@@ -1,5 +1,5 @@
 import type { ChargeRule, TariffTier, Terms } from '../model/schemas';
-import { formatMoney } from '../model/money';
+import { currencyExponent, formatMoney } from '../model/money';
 import { scopeLabel } from '../engine/explain';
 import { compareTerms } from './compare';
 import { heatmap, scenarioEvents, type ScenarioBase } from './scenario';
@@ -66,7 +66,8 @@ export interface FixResult {
   suggestions: FixSuggestion[];
 }
 
-const RATE_STEP=5000; // suggest rates in whole ₹50 steps
+/** Suggest rates people would quote: whole ₹50 steps in rupees, whole units ($1, €1) otherwise. */
+const rateStep=(currency: string): number => (currency==='INR' ? 5000 : 10 ** currencyExponent(currency));
 
 const MATCH_PHRASE: Record<string, string>={ freeDays: 'free days', tiers: 'rates and tiers', dayCounting: 'Sunday & holiday counting', dayBoundaries: 'first-day and part-day rules', tierNumbering: 'tier numbering' };
 
@@ -87,6 +88,7 @@ export function fixTheQuote(line: Terms, customerIn: Terms, base: ScenarioBase, 
   const lossShare=(c: Terms) => heatmap(line, c, base).stats.lossShareBp;
   const gapBefore=gapAt(customer);
   const currency=base.comparisonCurrency ?? line.rules[0]?.currency ?? 'XXX';
+  const RATE_STEP=rateStep(customer.rules[0]?.currency ?? currency);
   const result: FixResult={ target, gapBeforeMinor: gapBefore, lossShareBeforeBp: lossShare(customer), currency, suggestions: [] };
   if(gapBefore<=0 || customer.mode==='AT_ACTUALS') return result;
 
@@ -106,7 +108,7 @@ export function fixTheQuote(line: Terms, customerIn: Terms, base: ScenarioBase, 
     }
   }
 
-  // 2. One percentage increase on every customer rate for this container type (₹50 rounding).
+  // 2. One percentage increase on every customer rate for this container type (rounded up to a quotable step).
   const scaled=(bp: number): Terms => ({
     ...customer,
     rules: customer.rules.map((r) => {

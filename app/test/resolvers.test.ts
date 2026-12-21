@@ -60,11 +60,11 @@ describe('getContainerLedger / compare', () => {
     expect(res.shipment.blNumber).toBe('MRDN-NSA-24117');
     expect(res.customer?.name).toBe('Brightmart Retail');
     const hero=res.containers.find((c) => c.container.id===demo.hero.containerId)!;
-    expect(hero.gap.gapMinor).toBe(5_850_000);
-    expect(hero.attribution?.contributions.reduce((s, c) => s + c.contributionMinor, 0)).toBe(5_850_000);
+    expect(hero.gap.gapMinor).toBe(58_500);
+    expect(hero.attribution?.contributions.reduce((s, c) => s + c.contributionMinor, 0)).toBe(58_500);
     expect(hero.lineTermsId).toBe('LT-MRD');
     expect(hero.customerTermsId).toBe('CT-BRT');
-    expect(hero.charge?.lineAmountMinor).toBe(8_750_000);
+    expect(hero.charge?.lineAmountMinor).toBe(87_500);
   });
 
   it('finds the shipment from a container id or an issue key', async () => {

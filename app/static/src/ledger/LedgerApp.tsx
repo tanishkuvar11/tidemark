@@ -21,15 +21,15 @@ function combine(list: ContainerComparison[]): Attribution | null {
   }
   // Reasons read "<what differs>: <effect>." — keep the "what", restate the effect for the total.
   const n=withA.length;
+  const first=withA[0]?.attribution as NonNullable<ContainerComparison['attribution']>;
   const contributions=[...byDim.values()]
     .map((k) => {
       const what=k.humanReason.slice(0, k.humanReason.lastIndexOf(': '));
       const v=k.contributionMinor;
-      const effect=v>0 ? `costs the forwarder ${money(v)}` : v<0 ? `saves the forwarder ${money(-v)}` : 'makes no difference';
+      const effect=v>0 ? `costs the forwarder ${money(v, first.currency)}` : v<0 ? `saves the forwarder ${money(-v, first.currency)}` : 'makes no difference';
       return { ...k, humanReason: `${what}: ${effect}${n>1 ? ` across ${n} containers` : ''}.` };
     })
     .sort((a, b) => Math.abs(b.contributionMinor) - Math.abs(a.contributionMinor));
-  const first=withA[0]?.attribution as NonNullable<ContainerComparison['attribution']>;
   return { ...first, gapMinor: withA.reduce((s, c) => s + (c.attribution?.gapMinor ?? 0), 0), contributions, exact: [], evaluations: 0 };
 }
 

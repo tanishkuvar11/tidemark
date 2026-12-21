@@ -38,8 +38,8 @@ Tidemark turns every D&D day into a receipt, inside Jira and Jira Service Manage
 - **Teamwork Graph:** shipments and containers become records linked to their Jira issues, so Rovo and Smart Links can
   find them, without exposing a single rate or amount.
 
-In the demo, one shipment of three containers cost the forwarder ₹2,62,500 in line charges, of which only ₹87,000 can
-be billed to the customer: ₹1,75,500 absorbed, and every rupee traceable to a day and a clause.
+In the demo, one shipment of three containers cost the forwarder $2,625 in line charges, of which only $870 can
+be billed to the customer: $1,755 absorbed, and every dollar traceable to a day and a clause.
 
 ## How we built it
 
@@ -50,7 +50,7 @@ be billed to the customer: ₹1,75,500 absorbed, and every rupee traceable to a 
   attribution of a gap to its causes. It has no Forge imports, so it is tested in depth outside Forge.
 - **Two resolver functions:** the operations team's, and a separate portal function with only four customer handlers
   that identifies the customer from their JSM organization on every call.
-- **Quality:** 442 unit and integration tests, 58 hand-derived golden cases, 28 property-based tests, an independent
+- **Quality:** 443 unit and integration tests, 58 hand-derived golden cases, 28 property-based tests, an independent
   oracle, metamorphic tests, 99 browser tests with axe accessibility checks in both themes, 96.8% statement coverage,
   a 93.7% mutation score, and a live self-test on real Forge SQL (20 of 20 on development and production).
 
@@ -67,7 +67,7 @@ be billed to the customer: ₹1,75,500 absorbed, and every rupee traceable to a 
 
 - A judge reaches the featured shipment's full ledger in **four clicks** from a fresh install.
 - Every number on screen can be traced to a day, a rule and a clause.
-- A debug and hardening pass found and fixed 17 bugs, each with a failing test first.
+- A debug and hardening pass found and fixed 18 bugs, each with a failing test first.
 
 ## What we learned
 
@@ -122,7 +122,7 @@ the customer portal) and Rovo (for the Teamwork Graph connector).
    and creates a project **TDM** with one issue per shipment (40 shipments at three Indian ports; all names fictional).
 3. **Take the tour** shown after loading:
    - **Open the ledger:** the featured shipment, BL MRDN-NSA-24117. Click any day for its receipt and **Why?** for the
-     breakdown of the ₹1,75,500 loss.
+     breakdown of the $1,755 loss.
    - **Gap Simulator:** change Brightmart's free days or a rate and watch the loss map; try **Fix the quote**.
    - **Dispute:** on the ledger, choose **Raise dispute on days…**, pick two charged customer days, then **Continue** and give a reason.
    - **Exposure:** the float, financing cost and the containers about to start charging.

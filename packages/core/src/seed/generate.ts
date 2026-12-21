@@ -109,7 +109,7 @@ const CUSTOMERS: Customer[]=[
 /** Rate multipliers relative to a 40HC (×10). */
 const TYPE_MULT: Record<string, number>={ '20GP': 5, '40GP': 10, '40HC': 10, '45HC': 12, '20RF': 13, '40RF': 20 };
 
-/** Tier table for all six types from 40HC rupee rates: free days, then [length|null, ₹/day] segments. */
+/** Tier table for all six types from 40HC rates in US cents: free days, then [length|null, cents/day] segments (6500 is $65 a day). */
 function tariff(freeDays: number, segments: [number | null, number][]): Record<string, TariffTier[]> {
   const out: Record<string, TariffTier[]>={};
   for(const [type, mult] of Object.entries(TYPE_MULT)) {
@@ -119,9 +119,9 @@ function tariff(freeDays: number, segments: [number | null, number][]): Record<s
       tiers.push({ fromDay: 1, toDay: freeDays, ratePerDayMinor: 0 });
       from=freeDays + 1;
     }
-    for(const [len, rupees] of segments) {
-      const r=Math.round((rupees * mult) / 10 / 50) * 50; // nearest ₹50
-      tiers.push({ fromDay: from, toDay: len===null ? null : from + len - 1, ratePerDayMinor: r * 100 });
+    for(const [len, cents] of segments) {
+      const r=Math.round((cents * mult) / 10 / 50) * 50; // nearest half dollar
+      tiers.push({ fromDay: from, toDay: len===null ? null : from + len - 1, ratePerDayMinor: r });
       if(len!==null) from+=len;
     }
     out[type]=tiers;
@@ -130,7 +130,7 @@ function tariff(freeDays: number, segments: [number | null, number][]): Record<s
 }
 
 function rule(scope: ChargeScope, freeDays: number, segments: [number | null, number][], extra: Partial<ChargeRuleInput>={}): ChargeRuleInput {
-  return { scope, ...DEFAULT_SCOPE_EVENTS[scope], freeDays, currency: 'INR', tiersByContainerType: tariff(freeDays, segments), ...extra };
+  return { scope, ...DEFAULT_SCOPE_EVENTS[scope], freeDays, currency: 'USD', tiersByContainerType: tariff(freeDays, segments), ...extra };
 }
 
 const BILLING=(creditDays: number, invoiceTrigger: 'ON_EMPTY_RETURN' | 'ON_GATE_OUT'='ON_EMPTY_RETURN')=>({ creditDays, invoiceTrigger });
@@ -392,7 +392,7 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
         shipmentId,
         customerId,
         lineId: line.id,
-        currency: 'INR',
+        currency: 'USD',
         lineAmountMinor: cmp.lineTotalMinor,
         customerAmountMinor: cmp.customerTotalMinor,
         closedAt: gi.at,
@@ -402,7 +402,7 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
       // The line wants its money now: paid 0–2 days after the empty return.
       const linePaidAt=giAt.plus({ days: hero ? 1 : rng.int(0, 2) }).set({ hour: 12, minute: 0 });
       if(cmp.lineTotalMinor>0 && linePaidAt.toMillis()<=now.toMillis()) {
-        payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'LINE', amountMinor: cmp.lineTotalMinor, currency: 'INR', paidAt: linePaidAt.toISO({ suppressMilliseconds: true }) as string });
+        payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'LINE', amountMinor: cmp.lineTotalMinor, currency: 'USD', paidAt: linePaidAt.toISO({ suppressMilliseconds: true }) as string });
       }
 
       // Harborview disputes its last chargeable days.
@@ -429,9 +429,9 @@ export function generateDemo(opts: GenerateOptions={}): DemoDataset {
         if(profile==='COLLECTED') {
           const paidAt=due.plus({ days: rng.int(-5, 10) });
           const when=paidAt.toMillis()>now.toMillis() ? now.minus({ days: 1 }) : paidAt;
-          payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'CUSTOMER', amountMinor: cmp.customerTotalMinor, currency: 'INR', paidAt: when.toISO({ suppressMilliseconds: true }) as string });
+          payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'CUSTOMER', amountMinor: cmp.customerTotalMinor, currency: 'USD', paidAt: when.toISO({ suppressMilliseconds: true }) as string });
         } else if(disputedMinor>0 && due.toMillis()<=now.toMillis()) {
-          payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'CUSTOMER', amountMinor: cmp.customerTotalMinor - disputedMinor, currency: 'INR', paidAt: due.toISO({ suppressMilliseconds: true }) as string });
+          payments.push({ id: `PAY-${++payN}`, chargeRef: chargeId, party: 'CUSTOMER', amountMinor: cmp.customerTotalMinor - disputedMinor, currency: 'USD', paidAt: due.toISO({ suppressMilliseconds: true }) as string });
         }
       }
     }

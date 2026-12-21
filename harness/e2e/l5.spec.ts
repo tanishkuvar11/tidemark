@@ -9,7 +9,7 @@ const shot=(page: Page, name: string) => page.screenshot({ path: `${outDir}${nam
 
 const demo=generateDemo();
 const hero=demo.shipments.find((s) => s.id===demo.hero.shipmentId)!;
-const rupees=(minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
+const usd=(minor: number) => `$${(minor / 100).toLocaleString('en-US')}`;
 // Line-side totals of the hero shipment, computed with the core: none may ever reach the portal page.
 const port=demo.ports.find((p) => p.code==='INNSA')!;
 const heroGaps=hero.containerIds.map((id) => compareTerms({ container: demo.containers.find((c) => c.id===id)!, events: demo.events.filter((e) => e.containerId===id), port, holidayCalendar: calendarFor(demo, 'INNSA')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }));
@@ -34,9 +34,9 @@ test.describe('customer portal', () => {
   test('viewing a shipment shows only customer-side days and totals', async ({ page }) => {
     await page.goto('/?surface=portal');
     await page.getByTestId(`open-${hero.blNumber}`).click();
-    await expect(page.getByTestId('portal-total')).toHaveText(rupees(customerTotal));
+    await expect(page.getByTestId('portal-total')).toHaveText(usd(customerTotal));
     const body=await page.locator('body').innerText();
-    expect(body).not.toContain(rupees(lineTotal)); // ₹2,62,500 paid to the line
+    expect(body).not.toContain(usd(lineTotal)); // $2,625 paid to the line
     // The vessel name (on the customer's own BL) may appear; the line's terms, costs, gap and margin may not.
     expect(body).not.toMatch(/LT-MRD|Meridian Line|\bgap\b|margin|absorb/i);
     await page.locator('[data-testid="portal-strips"] button[aria-label*="tier"]').first().click();
@@ -106,9 +106,9 @@ test.describe('Teamwork Graph', () => {
 });
 
 test.describe('ops: exposure currencies', () => {
-  test('bug-007 a charge in another currency is listed, not added to the rupee totals', async ({ page }) => {
-    await page.goto('/?surface=project&tab=exposure&scenario=usdCharge');
-    await expect(page.getByTestId('exposure-notes')).toContainText(/1 charge in USD \(\$[\d,.]+ outstanding\) is not included: totals are in INR/);
+  test('bug-007 a charge in another currency is listed, not added to the dollar totals', async ({ page }) => {
+    await page.goto('/?surface=project&tab=exposure&scenario=foreignCharge');
+    await expect(page.getByTestId('exposure-notes')).toContainText(/1 charge in EUR \(€[\d,.]+ outstanding\) is not included: totals are in USD/);
   });
 });
 

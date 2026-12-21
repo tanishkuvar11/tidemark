@@ -16,7 +16,7 @@ test.describe('large data (scale=big)', () => {
     expect(total).toBeGreaterThan(30);
     await expect(drill.locator('tbody tr')).toHaveCount(25);
     await pager.getByRole('button', { name: 'Next page' }).click();
-    await expect(pager).toContainText(`Showing 26 to 50 of ${total.toLocaleString('en-IN')}`);
+    await expect(pager).toContainText(`Showing 26 to 50 of ${total.toLocaleString('en-US')}`);
     await pager.getByRole('button', { name: 'Last page' }).click();
     await expect(drill.locator('tbody tr')).toHaveCount(total % 25 || 25);
   });
@@ -87,7 +87,7 @@ test.describe('inline validation of terms', () => {
     await page.goto('/?surface=project&tab=simulator');
     const rate=page.getByTestId('editor-customer-DEMURRAGE-rate-0');
     const err=page.getByTestId('editor-customer-DEMURRAGE-rate-0-error');
-    for(const [v, msg] of [['-1', 'At least 0'], ['10.555', 'Up to 2 decimal places'], ['2000000000', 'At most ₹1,00,00,00,000']] as const) {
+    for(const [v, msg] of [['-1', 'At least 0'], ['10.555', 'Up to 2 decimal places'], ['2000000000', 'At most $1,000,000,000']] as const) {
       await rate.fill(v);
       await expect(err).toContainText(msg);
     }

@@ -111,9 +111,9 @@ test.describe('UI equals core', () => {
       const { s, t }=shipmentTotals(i);
       await page.goto(`/?surface=ledger&issue=TDM-${i + 1}`);
       await expect(page.getByRole('heading', { level: 1 })).toContainText(s.blNumber);
-      await expect(page.getByTestId('total-line'), s.blNumber).toHaveText(formatMoney(t.line, 'INR'));
-      await expect(page.getByTestId('total-customer'), s.blNumber).toHaveText(formatMoney(t.customer, 'INR'));
-      await expect(page.getByTestId('total-gap'), s.blNumber).toHaveText(formatMoney(t.gap, 'INR'));
+      await expect(page.getByTestId('total-line'), s.blNumber).toHaveText(formatMoney(t.line, 'USD'));
+      await expect(page.getByTestId('total-customer'), s.blNumber).toHaveText(formatMoney(t.customer, 'USD'));
+      await expect(page.getByTestId('total-gap'), s.blNumber).toHaveText(formatMoney(t.gap, 'USD'));
     }
   });
 
@@ -130,14 +130,14 @@ test.describe('UI equals core', () => {
     const { line, cust }=termsFor(s.lineId, s.customerId, s.portCode, localDate(events.find((e) => e.kind==='DISCHARGED')!.at, port.timeZone));
     const g=compareTerms({ container: c, events, port, asOf: demo.asOf, lineTerms: line, customerTerms: cust, holidayCalendar: calendarFor(demo, s.portCode)! });
     const day=g.days.find((d) => d.date===date)!;
-    await expect(page.getByTestId('receipt-gap')).toHaveText((day.gapMinor>0 ? '+' : day.gapMinor<0 ? '−' : '') + formatMoney(Math.abs(day.gapMinor), 'INR'));
+    await expect(page.getByTestId('receipt-gap')).toHaveText((day.gapMinor>0 ? '+' : day.gapMinor<0 ? '−' : '') + formatMoney(Math.abs(day.gapMinor), 'USD'));
   });
 
   test('exposure KPIs equal core exposure()', async ({ page }) => {
     const e=exposure({ charges: demo.charges, payments: demo.payments, disputes: demo.disputes, customers: demo.customers, asOf: demo.asOf, costOfCapitalAnnualBp: 1200 });
     await page.goto('/?surface=project&tab=exposure');
-    await expect(page.getByTestId('kpi-float')).toContainText(formatMoney(e.totals.outstandingMinor, 'INR'));
-    await expect(page.getByTestId('kpi-disputed')).toContainText(formatMoney(e.totals.disputedMinor, 'INR'));
+    await expect(page.getByTestId('kpi-float')).toContainText(formatMoney(e.totals.outstandingMinor, 'USD'));
+    await expect(page.getByTestId('kpi-disputed')).toContainText(formatMoney(e.totals.disputedMinor, 'USD'));
   });
 
   test('heatmap cells equal core heatmap() on 8 random cells', async ({ page }) => {

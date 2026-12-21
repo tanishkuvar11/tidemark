@@ -58,8 +58,8 @@ function dayGlyph(r: DayLike): string {
   return '';
 }
 
-function dayAria(row: { label: string }, r: DayLike): string {
-  const amount=r.amountMinor>0 ? `, ${money(r.amountMinor)}` : '';
+function dayAria(row: { label: string }, r: DayLike, currency?: string): string {
+  const amount=r.amountMinor>0 ? `, ${money(r.amountMinor, currency)}` : '';
   // Say why a day is not counted, so the reason never depends on seeing the hatch pattern (L7).
   const what=r.status==='CHARGEABLE' ? `tier ${r.tierIndex}` : r.status==='FREE' ? 'free' : r.status==='UNPRICED' ? 'unpriced' : r.status==='EXCLUDED_HOLIDAY' ? 'not counted (holiday)' : 'not counted (weekly off day)';
   return `${row.label}, ${r.date}, ${what}${amount}`;
@@ -70,6 +70,7 @@ export function DayStrips<R extends DayLike=Receipt>(props: {
   rows: StripRow<R>[];
   activeDate?: string;
   selected?: ReadonlySet<string>;
+  currency?: string;
   onDay: (date: string, row: StripRow<R>) => void;
   testId?: string;
 }) {
@@ -165,7 +166,7 @@ export function DayStrips<R extends DayLike=Receipt>(props: {
                   tabIndex={stopOf(ri)===di ? 0 : -1}
                   data-ri={ri}
                   data-di={di}
-                  aria-label={dayAria(row, r)}
+                  aria-label={dayAria(row, r, props.currency)}
                   aria-pressed={sel || undefined}
                   title={r.explanation}
                   data-testid={`day-${row.id}-${d}`}

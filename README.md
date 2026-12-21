@@ -20,9 +20,9 @@ line charges the forwarder by the day. The forwarder pays the line now and recov
 later, under a **different contract**: different free days, different rates, different counting rules (calendar or
 working days, holidays, when the clock starts). Nobody sees the mismatch until the invoices disagree.
 
-In Tidemark's demo, one shipment of three 40-foot containers at Nhava Sheva cost the forwarder **₹2,62,500** in line
-charges, of which only **₹87,000** can be billed to the customer. The forwarder absorbs **₹1,75,500**, and on one
-container alone **₹58,500**. Every figure has a day-by-day receipt.
+In Tidemark's demo, one shipment of three 40-foot containers at Nhava Sheva cost the forwarder **$2,625** in line
+charges, of which only **$870** can be billed to the customer. The forwarder absorbs **$1,755**, and on one
+container alone **$585**. Every figure has a day-by-day receipt.
 
 ## How it works
 
@@ -125,7 +125,7 @@ Full judge instructions: [docs/SUBMISSION.md](docs/SUBMISSION.md#testing-instruc
 
 | Measure | Result |
 |---|---|
-| Unit and integration tests (Vitest) | **442**, plus 2 performance tests at 2,200 containers |
+| Unit and integration tests (Vitest) | **443**, plus 2 performance tests at 2,200 containers |
 | Golden cases (hand-derived D&D scenarios) | **58** |
 | Property-based tests (fast-check) | **28**, plus metamorphic tests and an independent oracle |
 | Browser tests (Playwright, incl. axe accessibility in light and dark themes) | **99** |
@@ -134,7 +134,7 @@ Full judge instructions: [docs/SUBMISSION.md](docs/SUBMISSION.md#testing-instruc
 | Live self-test on Forge SQL | 20 of 20, on development and production |
 | Scale | every screen ready within 0.5 s of its data at 2,200 containers |
 
-The debug and hardening pass is written up in [docs/DEBUG_REPORT.md](docs/DEBUG_REPORT.md) (17 bugs found and fixed,
+The debug and hardening pass is written up in [docs/DEBUG_REPORT.md](docs/DEBUG_REPORT.md) (18 bugs found and fixed,
 each with a failing test first). Design decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Domain assumptions that
 need an expert's confirmation: [docs/DOMAIN_ASSUMPTIONS.md](docs/DOMAIN_ASSUMPTIONS.md).
 

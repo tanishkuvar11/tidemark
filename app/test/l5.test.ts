@@ -46,12 +46,12 @@ describe('billing snapshots (Ops -> Billing)', () => {
   it('"Mark ready to bill" freezes version 1; freezing again without changes adds nothing', async () => {
     const { h }=await world({ link: false });
     const r=ok(await h.setWorkflowState({ shipmentId: hero.id, state: 'READY_TO_BILL' }, admin));
-    expect(r.billing).toMatchObject({ created: true, snapshot: { version: 1, reason: 'Marked ready to bill', content: { totalMinor: 8_700_000 } } });
+    expect(r.billing).toMatchObject({ created: true, snapshot: { version: 1, reason: 'Marked ready to bill', content: { totalMinor: 87_000 } } });
     // D50: Tidemark stores no Atlassian account IDs (was createdBy: 'acc-admin').
     expect(r.billing?.snapshot).not.toHaveProperty('createdBy');
     expect(ok(await h.freezeSnapshot({ shipmentId: hero.id }, admin)).created).toBe(false);
     const ledger=ok(await h.getContainerLedger({ shipmentId: hero.id }, admin));
-    expect(ledger.billing).toMatchObject({ version: 1, matchesLatest: true, totalMinor: 8_700_000 });
+    expect(ledger.billing).toMatchObject({ version: 1, matchesLatest: true, totalMinor: 87_000 });
   });
 
   it('a corrected event makes version 2 with a visible diff, chained and verifiable', async () => {
@@ -113,7 +113,7 @@ describe('dispute lifecycle', () => {
     ok(await h.resolveDispute({ disputeId: dispute.id, status: 'UNDER_REVIEW' }, admin));
     const acc=ok(await h.resolveDispute({ disputeId: dispute.id, status: 'ACCEPTED', note: 'Congestion confirmed by the terminal' }, admin));
     expect(acc.dispute).toMatchObject({ status: 'ACCEPTED', resolvedAt: '2026-12-15T10:00:00.000Z' });
-    expect(acc.dispute.reply).toMatch(/^Your dispute is accepted\. We will credit ₹[\d,]+ for/);
+    expect(acc.dispute.reply).toMatch(/^Your dispute is accepted\. We will credit \$[\d,]+ for/);
     expect(acc.notified).toBeUndefined(); // ops dispute: no customer request to answer
     const after=ok(await h.getExposure({}, admin)).exposure.totals;
     expect(after.disputedMinor).toBe(before.disputedMinor);
@@ -146,7 +146,7 @@ describe('customer portal: permission rule', () => {
     const mine=demo.shipments.filter((s) => s.customerId==='CU-BRT').map((s) => s.blNumber).sort();
     expect(list.shipments.map((s) => s.blNumber).sort()).toEqual(mine);
     const ledger=ok(await ch.portalLedger({ shipmentId: hero.id }, brt));
-    expect(ledger.containers.map((c) => c.totalMinor).reduce((a, b) => a + b, 0)).toBe(8_700_000);
+    expect(ledger.containers.map((c) => c.totalMinor).reduce((a, b) => a + b, 0)).toBe(87_000);
 
     // Deep check: no line-only field anywhere, and no line total of any container appears as a value.
     const keys=new Set<string>();
@@ -341,5 +341,20 @@ describe('D50: no Atlassian account IDs in app storage', () => {
     const dump=JSON.stringify([rows, metas]);
     expect(dump).toContain(r.dispute.id);
     for(const id of [admin.accountId!, brt.accountId!]) expect(dump).not.toContain(id);
+  });
+});
+
+describe('bug-018: resetting the demo keeps the site setup', () => {
+  it('bug-018 the portal and Teamwork Graph connections survive a demo reset; the data does not', async () => {
+    const w=await withPortal();
+    await w.repo.setMeta('graphConnection', { connectionId: 'conn-1', name: 'Tidemark D&D records' });
+    const portal=await w.repo.getMeta('portal');
+    expect(portal).toBeDefined();
+    ok(await w.h.resetDemo({ confirm: true }, admin));
+    expect(await w.repo.shipments.count()).toBe(0);
+    expect(await w.repo.disputes.count()).toBe(0);
+    expect(await w.repo.getMeta('demo')).toBeUndefined();
+    expect(await w.repo.getMeta('portal')).toEqual(portal);
+    expect(await w.repo.getMeta('graphConnection')).toMatchObject({ connectionId: 'conn-1' });
   });
 });

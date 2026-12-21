@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ChargeRule, Terms } from '@tidemark/core';
+import { currencySymbol, type ChargeRule, type Terms } from '@tidemark/core';
 import { Message, money } from '../shared/ui';
 
 const SCOPES: ChargeRule['scope'][]=['DEMURRAGE', 'DETENTION', 'COMBINED'];
@@ -114,7 +114,7 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
               )}
             </tr>
             <tr style={rowStyle(differs(s, (r) => r.tiersByContainerType[type]))}>
-              <td className="tm-label">₹ per day ({type})</td>
+              <td className="tm-label">{currencySymbol(ruleOf(line, s)?.currency ?? ruleOf(customer, s)?.currency ?? 'USD')} per day ({type})</td>
               {(['line', 'customer'] as const).map((side) =>
                 cell(side, s, (r) => {
                   const tiers=r.tiersByContainerType[type];
@@ -131,11 +131,11 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
                               label={`${side} ${SCOPE_LABEL[s]} rate ${range}`}
                               width={84}
                               scale={100}
-                              step={50}
+                              step={r.currency==='INR' ? 50 : 1}
                               value={t.ratePerDayMinor}
                               max={MAX_RATE_MINOR}
                               decimals={2}
-                              describe={(v) => money(v)}
+                              describe={(v) => money(v, r.currency)}
                               onValid={(rate) => set(side, s, { ...r, tiersByContainerType: { ...r.tiersByContainerType, [type]: tiers.map((x, k) => (k===ti ? { ...x, ratePerDayMinor: rate } : x)) } })}
                               onValidity={props.onValidity}
                               testId={id(side, s, `rate-${ti}`)}
@@ -159,14 +159,14 @@ export function TermsTable(props: { line: Terms; customer: Terms; type: string; 
 }
 
 /** Editor limits. Free days: a year is far beyond any real contract (the engine accepts up to 3,660). Rates: the
- * engine and schema cap of 1e11 minor units a day (bug-005), shown as ₹1,00,00,00,000. */
+ * engine and schema cap of 1e11 minor units a day (bug-005), which is $1,000,000,000. */
 const MAX_FREE_DAYS=365;
 const MAX_RATE_MINOR=100_000_000_000;
 
 /**
  * A number input with inline validation (L7). It keeps what the user typed; only valid values reach the
  * terms, so the loss map keeps the last valid value while the field explains what is wrong. Values are
- * whole minor units: `scale` is how many make one displayed unit (100 paise to the rupee).
+ * whole minor units: `scale` is how many make one displayed unit (100 cents to the dollar).
  */
 function NumField(props: { label: string; value: number; max: number; decimals: number; scale?: number; step?: number; width: number; describe: (v: number) => string; onValid: (v: number) => void; onValidity?: ((fieldId: string, ok: boolean) => void) | undefined; testId: string }) {
   const scale=props.scale ?? 1;

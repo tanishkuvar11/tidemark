@@ -32,7 +32,7 @@ describe('bug-008 resilience: a failing attribution does not take down the ledge
     const l=ok(await h.getContainerLedger({ shipmentId: demo.hero.shipmentId }, { accountId: 'a' }));
     expect(l.containers).toHaveLength(3);
     expect(l.containers.every((c) => c.attribution===undefined)).toBe(true);
-    expect(l.containers.find((c) => c.container.id===demo.hero.containerId)?.gap.gapMinor).toBe(5_850_000);
+    expect(l.containers.find((c) => c.container.id===demo.hero.containerId)?.gap.gapMinor).toBe(58_500);
     expect(errors.join('\n')).toMatch(/attribution failed.*Attribution invariant broken/);
   });
 });

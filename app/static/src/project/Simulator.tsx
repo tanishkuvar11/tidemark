@@ -85,14 +85,14 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
           Pickup day {hm.x[c.xi]}, return after {hm.y[c.yi]} days
         </strong>
         <span>
-          Line <Money minor={hm.line[c.yi]?.[c.xi] ?? 0} /> · Customer <Money minor={hm.customer[c.yi]?.[c.xi] ?? 0} />
+          Line <Money minor={hm.line[c.yi]?.[c.xi] ?? 0} currency={hm.currency} /> · Customer <Money minor={hm.customer[c.yi]?.[c.xi] ?? 0} currency={hm.currency} />
         </span>
         <span>
-          Gap <Money minor={g} signed />
+          Gap <Money minor={g} currency={hm.currency} signed />
         </span>
         {top.map((t) => (
           <span key={t.label} className="tm-muted">
-            {t.label}: <Money minor={t.v} signed />
+            {t.label}: <Money minor={t.v} currency={hm.currency} signed />
           </span>
         ))}
         <span className="tm-subtlest">Click or press Enter for the day-by-day ledger</span>
@@ -159,10 +159,10 @@ function SimulatorBody({ inputs, onSelect, onSaved }: { inputs: HeatmapInputsRes
             </div>
             <div className="tm-row tm-muted" style={{ gap: 16 }}>
               <span>
-                Worst: <Money minor={hm.stats.worst.gapMinor} signed /> (pickup {hm.stats.worst.x}d, return {hm.stats.worst.y}d)
+                Worst: <Money minor={hm.stats.worst.gapMinor} currency={hm.currency} signed /> (pickup {hm.stats.worst.x}d, return {hm.stats.worst.y}d)
               </span>
               <span data-testid="target-gap">
-                At realistic dwell (P80: {target.x}d + {target.y}d): <Money minor={hm.gap[target.y]?.[target.x] ?? 0} signed />
+                At realistic dwell (P80: {target.x}d + {target.y}d): <Money minor={hm.gap[target.y]?.[target.x] ?? 0} currency={hm.currency} signed />
               </span>
             </div>
             <HeatmapChart hm={hm} target={target} renderTooltip={tooltip} onOpen={setOpen} />
@@ -245,7 +245,7 @@ function ScenarioModal({ cell, compare, x, y, onClose }: { cell: CellInfo; compa
       <DayStrips dates={strips.dates} rows={strips.rows} activeDate={active ?? undefined} onDay={(d) => setActive(d)} />
       <StripLegend />
       {day && (
-        <Message title={`${day.date}: line ${money(day.line.amountMinor)}, customer ${money(day.customer.amountMinor)}`}>
+        <Message title={`${day.date}: line ${money(day.line.amountMinor, gap.currency)}, customer ${money(day.customer.amountMinor, gap.currency)}`}>
           {day.why.length ? day.why.map((w) => <span key={w}>{w}</span>) : <span>Both sides agree on this day.</span>}
         </Message>
       )}

@@ -46,11 +46,11 @@ export function useResolver<T>(name: string, payload: Record<string, unknown> | 
 
 // ---------- money ----------
 
-export function money(minor: number, currency='INR'): string {
+export function money(minor: number, currency='USD'): string {
   return formatMoney(minor, currency);
 }
 
-export function Money({ minor, currency='INR', signed=false }: { minor: number; currency?: string; signed?: boolean }) {
+export function Money({ minor, currency='USD', signed=false }: { minor: number; currency?: string; signed?: boolean }) {
   const cls=signed ? (minor>0 ? 'tm-loss' : minor<0 ? 'tm-gain' : '') : '';
   const text=signed && minor>0 ? `+${money(minor, currency)}` : money(minor, currency);
   return <span className={`tm-num ${cls}`}>{text}</span>;
@@ -230,7 +230,7 @@ export function Pager({ pager, noun }: { pager: ReturnType<typeof usePage<unknow
   if(pager.total<=pager.size) return null;
   const from=pager.page * pager.size + 1;
   const to=Math.min(pager.total, from + pager.size - 1);
-  const n=(x: number) => x.toLocaleString('en-IN');
+  const n=(x: number) => x.toLocaleString('en-US');
   const btn=(label: string, text: string, target: number, disabled: boolean) => (
     <button type="button" className="tm-btn tm-btn--subtle tm-focus" aria-label={label} disabled={disabled} onClick={() => pager.setPage(target)}>
       {text}

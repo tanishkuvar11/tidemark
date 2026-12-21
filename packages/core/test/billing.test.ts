@@ -119,7 +119,7 @@ describe('billing snapshots', () => {
 
   it('freezes the customer-side totals of the shipment', () => {
     expect(v1).toMatchObject({ version: 1, prevHash: null, shipmentId: heroShipment.id, reason: 'Marked ready to bill' });
-    expect(v1.content.totalMinor).toBe(8_700_000); // ₹87,000 billed to Brightmart (ledger screenshot)
+    expect(v1.content.totalMinor).toBe(87_000); // $870 billed to Brightmart (ledger screenshot)
     expect(v1.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(verifySnapshots([v1])).toEqual({ ok: true });
   });
@@ -162,7 +162,7 @@ describe('billing snapshots', () => {
 
   it('refuses mixed currencies and cross-shipment chains', () => {
     const [a, b]=shipmentViews();
-    expect(() => snapshotContent(heroShipment, [a!, { ...b!, currency: 'USD' }])).toThrow(/one currency/);
+    expect(() => snapshotContent(heroShipment, [a!, { ...b!, currency: 'EUR' }])).toThrow(/one currency/);
     expect(() => nextSnapshot(v1, { ...v1.content, shipmentId: 'OTHER', totalMinor: 5 }, meta('X'))).toThrow(/another shipment/);
   });
 });

@@ -143,7 +143,7 @@ export function Setup({ onGo, onLoaded }: { onGo: (tab: 'simulator' | 'ledger' |
               </Button>
             </li>
             <li>
-              <strong>Evidence Ledger.</strong> Every charged day on BL MRDN-NSA-24117 with its receipt, and a &ldquo;Why?&rdquo; that explains the ₹58,500 loss.{' '}
+              <strong>Evidence Ledger.</strong> Every charged day on BL MRDN-NSA-24117 with its receipt, and a &ldquo;Why?&rdquo; that explains the $1,755 loss.{' '}
               <Button appearance="primary" onClick={() => onGo('ledger')} testId="open-ledger">
                 Open the ledger
               </Button>

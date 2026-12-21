@@ -142,7 +142,7 @@ export function HeatmapChart(props: {
         <div className="tm-scale" aria-label="Colour scale">
           <span>Customer pays more</span>
           <span className="tm-scale__bar" style={{ background: `linear-gradient(90deg, ${scale.at(-1)}, ${scale.at(-0.5)}, ${scale.at(0)}, ${scale.at(0.5)}, ${scale.at(1)})` }} />
-          <span>Forwarder loses up to {money(extent)}</span>
+          <span>Forwarder loses up to {money(extent, hm.currency)}</span>
         </div>
         <span className="tm-subtlest">Solid line: break-even · ⬚ realistic dwell (P80)</span>
       </div>

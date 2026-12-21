@@ -237,3 +237,15 @@ On a fresh site Jira hides a new issue panel until the user picks it from the is
 story took 6 clicks. The project page now has an Evidence Ledger tab showing the demo's hero shipment (the same
 ledger component, called with `shipmentId`), and the tour's step 2 opens it: 4 clicks from opening a space. The
 issue panel stays the everyday entry point for real shipments.
+
+## D52. The demo is in US dollars (21 Dec)
+
+Codegeist is an international competition, so the demo data, the video and the submission use USD. The seed tariffs
+are now US cents: every demo amount is exactly the old rupee amount divided by 100 (hero shipment $2,625 paid, $870
+recoverable, $1,755 absorbed; hero container $585). Dates, containers, events and rules are unchanged. The engine was
+already currency-neutral and its rupee test cases stay as they are. Screens now show the currency of the terms instead
+of a fixed rupee sign, and Fix the quote suggests whole dollars (whole 50-rupee steps for INR terms).
+
+Expected-value changes: demo-derived amounts in `seed`, `billing`, `fix`, `l5`, `resilience`, `resolvers` and the
+Playwright specs, each divided by 100. The Shapley parts of the hero container are $272, $207 and $106 because they
+round to whole dollars. The mixed-currency tests use EUR as the foreign currency.

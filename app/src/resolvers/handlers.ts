@@ -175,10 +175,10 @@ export function makeHandlers(deps: HandlerDeps) {
         const after=await repo.events.count();
         return before===after ? null : `events ${before} → ${after}`;
       });
-      await step('getContainerLedger (hero gap ₹58,500)', async () => {
+      await step('getContainerLedger (hero gap $585)', async () => {
         const l=await svc.getContainerLedger(sctx, { shipmentId: heroShipment });
         const g=l.containers.find((c) => c.container.id===heroContainer)?.gap.gapMinor;
-        return g===5_850_000 ? null : `hero gap ${g}`;
+        return g===58_500 ? null : `hero gap ${g}`;
       });
       await step('getHeatmapInputs', async () => ((await svc.getHeatmapInputs(sctx, {})).customerTerms.id==='CT-BRT' ? null : 'wrong default terms'));
       await step('getExposure', async () => ((await svc.getExposure(sctx, {})).exposure.totals.outstandingMinor>0 ? null : 'no float'));

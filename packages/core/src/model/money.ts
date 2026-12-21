@@ -39,6 +39,11 @@ function group(intPart: string, indian: boolean): string {
   return `${rest},${last3}`;
 }
 
+/** "$", "₹", or the ISO code when the currency has no common symbol. */
+export function currencySymbol(currency: string): string {
+  return SYMBOLS[currency] ?? currency;
+}
+
 /** Deterministic display formatting (no Intl, so Node and browsers agree). Drops ".00". */
 export function formatMoney(minor: number, currency: string): string {
   assertMinor(minor);

@@ -327,9 +327,15 @@ export async function setupStatus(ctx: Ctx): Promise<SetupStatus> {
   };
 }
 
+const SITE_SETUP_META=['portal', 'graphConnection', 'siteUrl'] as const;
+
 export async function resetDemo(ctx: Ctx): Promise<{ cleared: true }> {
   // Removes Tidemark's data only; Jira issues are left alone (a user may have edited them).
+  // The customer portal and Teamwork Graph connections are the site's setup, not demo data: an admin made
+  // them once, and Atlassian does not announce them again, so they survive a reset (bug-018).
+  const kept=await Promise.all(SITE_SETUP_META.map(async (k) => [k, await ctx.repo.getMeta(k)] as const));
   await ctx.repo.clearAll();
+  for(const [k, v] of kept) if(v!==undefined) await ctx.repo.setMeta(k, v);
   return { cleared: true };
 }
 

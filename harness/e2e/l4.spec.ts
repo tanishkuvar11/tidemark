@@ -15,7 +15,7 @@ const heroShipmentGap=demo.containers
     const port=demo.ports.find((p) => p.code==='INNSA')!;
     return sum + compareTerms({ container: c, events: demo.events.filter((e) => e.containerId===c.id), port, holidayCalendar: calendarFor(demo, 'INNSA')!, asOf: demo.asOf, lineTerms: demo.terms.find((t) => t.id==='LT-MRD')!, customerTerms: demo.terms.find((t) => t.id==='CT-BRT')! }).gapMinor;
   }, 0);
-const rupees=(minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
+const usd=(minor: number) => `$${(minor / 100).toLocaleString('en-US')}`;
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -24,7 +24,7 @@ test.describe('screens (light and dark)', () => {
     test(`ledger panel ${theme}`, async ({ page }) => {
       await page.goto(`/?surface=ledger&theme=${theme}`);
       await expect(page.getByTestId('ledger')).toBeVisible();
-      await expect(page.getByTestId('total-gap')).toHaveText(rupees(heroShipmentGap));
+      await expect(page.getByTestId('total-gap')).toHaveText(usd(heroShipmentGap));
       await shot(page, `ledger-${theme}`);
     });
     test(`simulator ${theme}`, async ({ page }) => {
@@ -97,9 +97,9 @@ test.describe('interactions', () => {
     await page.getByTestId('day-line:DEMURRAGE-2026-10-30').click();
     const drawer=page.getByTestId('receipt');
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByTestId('receipt-line-DEMURRAGE').getByTestId('receipt-explanation')).toHaveText('Day 5 of demurrage (Fri 30 Oct 2026): tier 2 (days 5–10) at ₹6,500/day under Meridian Line D&D tariff 2026 §4.2.');
+    await expect(drawer.getByTestId('receipt-line-DEMURRAGE').getByTestId('receipt-explanation')).toHaveText('Day 5 of demurrage (Fri 30 Oct 2026): tier 2 (days 5–10) at $65/day under Meridian Line D&D tariff 2026 §4.2.');
     await expect(drawer.getByTestId('receipt-customer-DEMURRAGE').getByTestId('receipt-explanation')).toContainText('Day 5 of demurrage (Fri 30 Oct 2026): free');
-    await expect(drawer.getByTestId('receipt-gap')).toHaveText('+₹6,500');
+    await expect(drawer.getByTestId('receipt-gap')).toHaveText('+$65');
     await expect(drawer).toContainText('Discharged · Mon 26 Oct, 09:30 · MRDN-NSA-24117/D');
     await shot(page, 'ledger-receipt');
   });
@@ -114,7 +114,7 @@ test.describe('interactions', () => {
     const total=parse((await page.getByTestId('total-gap').textContent()) ?? '');
     expect(parts.length).toBeGreaterThanOrEqual(3);
     expect(parts.map(parse).reduce((a, b) => a + b, 0)).toBe(total);
-    await expect(page.getByTestId('why-total')).toContainText(rupees(heroShipmentGap));
+    await expect(page.getByTestId('why-total')).toContainText(usd(heroShipmentGap));
     await shot(page, 'ledger-why');
   });
 
@@ -128,7 +128,7 @@ test.describe('interactions', () => {
     await page.getByTestId('dispute-reason').fill('Truck strike at the port gate on these days.');
     await shot(page, 'ledger-dispute');
     await page.getByTestId('dispute-submit').click();
-    await expect(page.getByText('Dispute raised on 2 days (₹10,000).')).toBeVisible();
+    await expect(page.getByText('Dispute raised on 2 days ($100).')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Disputes on this container' })).toContainText('Truck strike');
   });
 
@@ -178,7 +178,7 @@ test.describe('interactions', () => {
     await shot(page, 'simulator-hover');
     await page.getByTestId('cell-12-14').click();
     await expect(page.getByTestId('scenario')).toBeVisible();
-    await expect(page.getByTestId('scenario-gap')).toHaveText(/^\+₹/);
+    await expect(page.getByTestId('scenario-gap')).toHaveText(/^\+\$/);
     await shot(page, 'simulator-scenario');
   });
 
@@ -198,7 +198,7 @@ test.describe('interactions', () => {
     await expect(first).toBeVisible();
     await shot(page, 'simulator-fix');
     await first.click();
-    await expect(page.getByTestId('target-gap')).toContainText(/: (₹0|−₹)/);
+    await expect(page.getByTestId('target-gap')).toContainText(/: (\$0|−\$)/);
     await expect(page.getByTestId('save-terms')).toBeEnabled();
   });
 

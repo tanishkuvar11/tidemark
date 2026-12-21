@@ -11,7 +11,7 @@ describe('normalizeTiers', () => {
   it('drops tiers inside free time and prices identically', () => {
     const r=cust.rules[0] as ChargeRule;
     const n=normalizeTiers(r);
-    expect(n.tiersByContainerType['40HC']?.[0]).toEqual({ fromDay: 1, toDay: 14, ratePerDayMinor: 500000 });
+    expect(n.tiersByContainerType['40HC']?.[0]).toEqual({ fromDay: 1, toDay: 14, ratePerDayMinor: 5000 });
     for(const [x, y] of [[0, 0], [5, 5], [12, 14], [30, 30]] as const) {
       const s=scenarioEvents({ ...base, pickupOffsetDays: x, returnOffsetDays: y });
       const g=(c: typeof cust) => compareTerms({ container: s.container, events: s.events, port, asOf: s.asOf, lineTerms: line, customerTerms: c }).gapMinor;
@@ -23,7 +23,7 @@ describe('normalizeTiers', () => {
     expect(normalizeTiers(r)).toBe(r);
     // Free days beyond every bounded tier: only the open-ended tier remains, starting at day 1.
     const allFree={ ...(cust.rules[0] as ChargeRule), freeDays: 400 };
-    expect(normalizeTiers(allFree).tiersByContainerType['40HC']).toEqual([{ fromDay: 1, toDay: null, ratePerDayMinor: 700000 }]);
+    expect(normalizeTiers(allFree).tiersByContainerType['40HC']).toEqual([{ fromDay: 1, toDay: null, ratePerDayMinor: 7000 }]);
   });
 });
 
@@ -68,18 +68,18 @@ describe('fixTheQuote', () => {
 
   it('speaks a commercial manager\'s language', () => {
     expect(r.suggestions.some((s) => /^Raise every customer demurrage and detention rate for 40HC by \d+%$/.test(s.title))).toBe(true);
-    expect(r.suggestions.some((s) => /^Raise customer (demurrage|detention) tier \d .* to ₹[\d,]+\/day$/.test(s.title))).toBe(true);
+    expect(r.suggestions.some((s) => /^Raise customer (demurrage|detention) tier \d .* to \$[\d,]+\/day$/.test(s.title))).toBe(true);
     expect(r.suggestions.some((s) => s.kind==='matchLine' && s.title==="Match the line's free days")).toBe(true);
     // At a shorter dwell, fewer free days on both clocks is enough.
     const short=fixTheQuote(line, cust, base, { x: 6, y: 8 });
     expect(short.suggestions.find((s) => s.kind==='freeDays')?.title).toMatch(/^Give \d fewer free days? \(demurrage 7→\d, detention 10→\d\)$/);
   });
 
-  it('a rate suggestion is minimal to within one ₹50 step', () => {
+  it('a rate suggestion is minimal to within one $1 step', () => {
     const s=r.suggestions.find((x) => x.kind==='rate' && x.closesGap)!;
     const [scope, ti]=s.id.split(':').slice(1) as [string, string];
     const tiers=s.terms.rules.find((x) => x.scope===scope)!.tiersByContainerType['40HC']!;
-    const lower=s.terms.rules.map((x) => (x.scope===scope ? { ...x, tiersByContainerType: { ...x.tiersByContainerType, '40HC': tiers.map((t, i) => (i===Number(ti) ? { ...t, ratePerDayMinor: t.ratePerDayMinor - 10000 } : t)) } } : x));
+    const lower=s.terms.rules.map((x) => (x.scope===scope ? { ...x, tiersByContainerType: { ...x.tiersByContainerType, '40HC': tiers.map((t, i) => (i===Number(ti) ? { ...t, ratePerDayMinor: t.ratePerDayMinor - 200 } : t)) } } : x));
     const sc=scenarioEvents({ ...base, pickupOffsetDays: target.x, returnOffsetDays: target.y });
     expect(compareTerms({ container: sc.container, events: sc.events, port, holidayCalendar: base.holidayCalendar, asOf: sc.asOf, lineTerms: line, customerTerms: { ...s.terms, rules: lower } }).gapMinor).toBeGreaterThan(0);
   });

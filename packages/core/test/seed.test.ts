@@ -133,20 +133,20 @@ describe('generateDemo', () => {
     expect(s.containerIds).toHaveLength(3);
     expect(cmp.confidence).toBe('COMPLETE');
     // Hand-check of the hero (discharge Mon 26 Oct 2026 09:30, gate-out Sat 7 Nov 14:00, empty return Sat 21 Nov 11:00):
-    // Line demurrage: Oct 26 – Nov 7 = 13 days; 4 free; days 5–10 at ₹6,500 = ₹39,000; days 11–13 at ₹9,000 = ₹27,000 → ₹66,000.
-    // Line detention: Nov 7 – Nov 21 = 15 days; 7 free; days 8–14 at ₹2,500 = ₹17,500; day 15 at ₹4,000 → ₹21,500.
-    // Line total ₹87,500.
-    expect(cmp.lineLedger.charges.map((c) => c.totalMinor)).toEqual([6_600_000, 2_150_000]);
-    // Customer demurrage (working days; Sun Nov 1 excluded): 12 counted days, 7 free, days 8–12 at ₹5,000 = ₹25,000.
-    // Customer detention (working days; Sun Nov 8, Diwali Mon Nov 9 and Sun Nov 15 excluded): 12 counted, 10 free, days 11–12 at ₹2,000 = ₹4,000.
-    expect(cmp.customerLedger.charges.map((c) => c.totalMinor)).toEqual([2_500_000, 400_000]);
-    expect(cmp.gapMinor).toBe(5_850_000); // ₹58,500
-    const a=attributeGap(line, cust, (v) => compareTerms({ ...base, lineTerms: line, customerTerms: v }).gapMinor, 'INR');
+    // Line demurrage: Oct 26 – Nov 7 = 13 days; 4 free; days 5–10 at $65 = $390; days 11–13 at $90 = $270 → $660.
+    // Line detention: Nov 7 – Nov 21 = 15 days; 7 free; days 8–14 at $25 = $175; day 15 at $40 → $215.
+    // Line total $875.
+    expect(cmp.lineLedger.charges.map((c) => c.totalMinor)).toEqual([66_000, 21_500]);
+    // Customer demurrage (working days; Sun Nov 1 excluded): 12 counted days, 7 free, days 8–12 at $50 = $250.
+    // Customer detention (working days; Sun Nov 8, Diwali Mon Nov 9 and Sun Nov 15 excluded): 12 counted, 10 free, days 11–12 at $20 = $40.
+    expect(cmp.customerLedger.charges.map((c) => c.totalMinor)).toEqual([25_000, 4_000]);
+    expect(cmp.gapMinor).toBe(58_500); // $585
+    const a=attributeGap(line, cust, (v) => compareTerms({ ...base, lineTerms: line, customerTerms: v }).gapMinor, 'USD');
     // Shapley split (engine output, pinned; tiers are normalised so free days are an independent knob).
     expect(a.contributions.map((c) => [c.dimension, c.contributionMinor])).toEqual([
-      ['freeDays', 2_716_700],
-      ['tiers', 2_066_700],
-      ['dayCounting', 1_066_600],
+      ['freeDays', 27_200],
+      ['tiers', 20_700],
+      ['dayCounting', 10_600],
     ]);
   });
 
