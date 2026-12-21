@@ -6,8 +6,11 @@ Copy each section into the matching field of the Codegeist 2026 "Enter a Submiss
 - **Tagline:** Every D&D day has a receipt.
 - **Category:** Apps for Specialized Industries
 - **Bonus prize:** Best apps with Teamwork Graph integration
+- **App ID (Developer Console):** `eb3ab8df-4547-4320-a7a8-e87cbe1ea09c`
+  (full form: `ari:cloud:ecosystem::app/eb3ab8df-4547-4320-a7a8-e87cbe1ea09c`)
+- **Project start date:** 29 November 2026 (new project, built entirely in the submission period)
 - **Installation link:** https://developer.atlassian.com/console/install/eb3ab8df-4547-4320-a7a8-e87cbe1ea09c?signature=AYABeHywwIDJ7vU%2Bqn7aUDb03FMAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBaFr%2BwKxoaIFbU%2Bz1zzfbPwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDE7gp73DtGcf%2F%2BamuwIBEIA7Ak9nrCYSUk7WGkIkyJHyRg3XF6IHsEStii1ubJpVlRBgMR5wZ%2FD9EVKunoFPMaSYKH2I%2B7xFwyG9CZYAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEI5h%2FbHdb7qjkLAGM9oVYCAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMaTmaWEtWK7Ma0xfAAgEQgDv03TpNpuuvWrJJn61I9WVQp6lueiK704Pc3QqwK6q%2BPgZWgbiOfsoRZ3oIOH2JI1W5VWpjZRsEy9ip1AAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXJyip0raT8uPE63wd9%2BcoUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxY6qDLqPclNzqg9XkCARCAO3tDoOWT6daWR8LVg3xme6VusCfc0lxIBOKivL%2FpJ967lDo0yIQ%2FEKmYQUIe0U1B6tzAESkFSs1sziBXAgAAAAAMAAAQAAAAAAAAAAAAAAAAAOkk4dYprY4gQk5UbKpPVt%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLqpEsDXZllZrpqFkKzgNnoqTRynt4LFCxx9NiNd54KPTBTaK1nFE0N0uH2Afu%2Fe8ABvSx%2BTz65oW%2FehDh7xNz%2BPsw%3D&product=jira
-- **Video:** (YouTube link, public, under 5 minutes)
+- **Video:** (YouTube link, public). File: `video/tidemark-demo.mp4`, 3 min 54 s; captions: `video/tidemark-demo.srt`
 
 ## Inspiration
 
@@ -36,7 +39,7 @@ Tidemark turns every D&D day into a receipt, inside Jira and Jira Service Manage
 - **Daily early warnings:** a comment on each shipment issue whose containers start charging within 72 hours, and a
   reminder to the customer on their portal request, so the charge can be avoided rather than argued about.
 - **Teamwork Graph:** shipments and containers become records linked to their Jira issues, so Rovo and Smart Links can
-  find them, without exposing a single rate or amount.
+  use them, without exposing a single rate or amount.
 
 In the demo, one shipment of three containers cost the forwarder $2,625 in line charges, of which only $870 can
 be billed to the customer: $1,755 absorbed, and every dollar traceable to a day and a clause.
@@ -98,8 +101,8 @@ Tidemark **connects data into the graph and consumes it back**:
 1. **Connector:** the manifest declares a `graph:connector` (*Tidemark D&D records*) for the `atlassian:document`
    object type, with an `onConnectionChange` function. When an admin connects it, Tidemark publishes every shipment
    and container straight away (130 records in the demo).
-2. **Linked to Jira:** each record is associated with its shipment's Jira issue key, so it appears with the issue and
-   is found by Rovo Search, Rovo Chat and Smart Links ("which shipments for Brightmart are disputed?").
+2. **Linked to Jira:** each record is associated with its shipment's Jira issue key, ready for
+   Rovo Search, Rovo Chat and Smart Links once Atlassian has indexed the records.
 3. **Kept current:** records are re-published when a shipment's workflow state changes, when the demo is linked to Jira
    and on demand from Setup, and deleted when the demo data is removed.
 4. **Read back:** the Evidence Ledger shows a Teamwork Graph card that reads the shipment's record and its containers
@@ -109,6 +112,27 @@ Tidemark **connects data into the graph and consumes it back**:
    check refuses anything mentioning an amount, rate, currency or margin. Commercial terms stay in Tidemark.
 6. **Documented:** data scope, permissions, sync and deletion are described in the connector documentation
    (`docs/CONNECTOR.md`), as Atlassian asks of connectors.
+
+## Why this category (short explanation)
+
+Tidemark is built for one specialised job: the people in freight forwarding who pay demurrage and detention and have to
+explain it to customers. The rules it encodes (free days, calendar or working days, public holidays, tiers, when the
+clock starts) are knowledge that usually lives in one expert's head and a spreadsheet.
+
+## Other questions on the form
+
+The organisers' checklist says the form also asks these. Check each answer is true for you before you submit.
+
+- **Is this an existing app?** No. It was started on 29 November 2026, inside the submission period.
+- **Which AI tools did you use?** Suggested answer: "Claude Code (Anthropic) was used throughout to write, test and document
+  the code under my direction. The demo video was assembled with the same tool: real captures of the app in Jira, original
+  graphics and music generated in code, and a synthetic narrator voice (Kokoro, open source, Apache 2.0). The app itself
+  does not call any AI model."
+- **Forge feedback:** what worked well: Forge SQL with migrations, separate functions for the JSM portal, and testing Custom UI
+  outside Jira with a mocked bridge. What was hard: (1) records published through a `graph:connector` stayed `NOT_INDEXED` for
+  weeks with nothing explaining why; (2) a site without Rovo shows the connector only as "Not available"; (3) a new issue
+  panel is hidden until each user opens it from the app menu, which makes first use harder to discover.
+- **Survey questions and eligibility checkboxes:** personal to you; nobody else can answer them.
 
 ## Testing instructions
 

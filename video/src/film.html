@@ -7,7 +7,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--navy);font
 .sc{position:absolute;inset:0;overflow:hidden;opacity:0;will-change:opacity}
 .abs{position:absolute}
 b,.b{font-weight:600}
-#cap{position:absolute;left:0;right:0;bottom:46px;display:flex;justify-content:center;z-index:50}
+#cap{position:absolute;left:0;right:0;bottom:46px;display:flex;justify-content:center;z-index:80}
 #cap span{background:rgba(8,20,42,.94);color:#fff;font-size:33px;line-height:1.25;padding:11px 26px 13px;border-radius:12px;max-width:1300px;text-align:center}
 .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 /* opening */
@@ -25,7 +25,12 @@ b,.b{font-weight:600}
 /* number */
 #s-num{background:var(--navy)}
 /* logo */
-#s-logo{background:var(--navy)}
+#s-logo,#s-end{background:var(--navy)}
+#s-intro{background:radial-gradient(1200px 800px at 50% 52%,#10294f 0%,#0a1c3a 60%,#071428 100%)}
+#s-priv{background:var(--paper);color:var(--ink)}
+#s-graph,#s-arch{background:linear-gradient(#0a1c3a,#0e2750)}
+.gt{fill:#fff;font-weight:600}.gu{fill:#dbe6f7}.gm{fill:#b9c8e2;font-variant-numeric:tabular-nums}
+.abx{position:absolute;height:120px;border-radius:18px;background:#143362;border:3px solid #6f9be0;padding:19px 28px;opacity:0}.abx b{display:block;font-size:34px;line-height:1.2}.abx span{font-size:27px;color:#b9c8e2}
 /* title */
 .title{background:var(--navy)}
 .title h1{position:absolute;left:0;right:0;top:440px;text-align:center;font-size:92px;font-weight:600;letter-spacing:-1.5px}
@@ -40,14 +45,19 @@ b,.b{font-weight:600}
 #rip{position:absolute;width:80px;height:80px;border-radius:50%;border:4px solid var(--blue);opacity:0;z-index:19}
 #wipe{position:absolute;inset:0;z-index:40;pointer-events:none}
 </style></head><body>
+<div class="sc" id="s-intro"></div>
 <div class="sc" id="s-open"></div>
 <div class="sc" id="s-con"></div>
 <div class="sc" id="s-num"></div>
 <div class="sc" id="s-logo"></div>
-<div class="sc title" id="s-t1"><h1></h1></div>
+<div class="sc title" id="s-title"></div>
+<div class="sc" id="s-priv"></div>
+<div class="sc" id="s-graph"></div>
+<div class="sc" id="s-arch"></div>
+<div class="sc" id="s-end"></div>
 <div class="sc" id="s-app"><div id="frame"><div id="imgs"></div><svg id="shade" width="1600" height="880"></svg><div id="ov"></div><div id="rip"></div>
 <svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.6.9 3.9 7-2.9 1.5-3.8-7.1L4 20.500z" fill="#14223b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div></div>
-<svg id="wipe" viewBox="0 0 1920 1080"></svg>
+<div id="fade" style="position:absolute;inset:0;background:#050d1c;z-index:90;pointer-events:none"></div>
 <div id="cap"><span></span></div>
 <script src="engine.js"></script><script src="scenes.js"></script>
 </body></html>

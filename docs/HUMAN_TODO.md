@@ -90,11 +90,9 @@ story takes 5 clicks or fewer.
 
 ## Layer 8 (submission)
 
-### 15. Record the video
-Follow `docs/VIDEO_SCRIPT.md`. The first 30 seconds are the domain expert in his own words (talking points in the
-script). Before recording, check that Rovo search on tidemark-dev finds **MRDN-NSA-24117**; on 10 Dec the record was
-still reported NOT_INDEXED, and the script has a fallback shot. Time one uncut first run (install link to ledger) and
-note it in PROGRESS.
+### 15. Upload the video
+The video is finished: `video/tidemark-demo.mp4` (3:54). Watch it once with sound, then upload it to YouTube as **Public**,
+with `video/tidemark-demo.srt` as English captions and `video/thumbnail.png` as the thumbnail.
 
 ### 16. Submit on Devpost
 Work through `docs/PRESUBMIT.md`. The form text is in `docs/SUBMISSION.md`. Deadline 23 Dec, 1:30 am IST.

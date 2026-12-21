@@ -16,3 +16,27 @@ Source: https://codegeist2026.devpost.com/rules (read 8 Dec 2026). Paraphrased; 
   shipment and container records, and the issue panel and self-test read them back. One bonus prize per submission.
 - **What this means for judges:** the connector needs Rovo on their site and a one-time admin Connect step. The testing
   instructions must say so, and the video must show the graph working (recorded on tidemark-dev, which has Rovo).
+
+## Compliance check (22 Dec 2026)
+
+Checked against the overview, the official rules and the organisers' updates.
+
+| Requirement | Status |
+|---|---|
+| Forge app using at least one Atlassian product or capability | Met: Jira, Jira Service Management, Teamwork Graph |
+| Fits a category | Met: Apps for Specialized Industries |
+| New project within the submission period (from 27 Oct 2026) | Met: first commit 29 Nov 2026 |
+| Installs in a judge's environment from an installation link | Met: verified on a fresh site; sharing is on |
+| Works as shown in the video | Met: production runs the same version as the one filmed (US dollars, international ports) |
+| Teamwork Graph bonus: connects data into the graph and/or consumes it from the API | Met: `graph:connector` publishes 130 records; the ledger and self-test read them back; shown in the video |
+| One bonus prize per submission | Teamwork Graph selected |
+| Video under 5 minutes, showing the app working in Jira | Met: 3:54, real captures from Jira and the JSM portal |
+| Video public on YouTube | **To do (owner)** |
+| No third-party trademarks or copyrighted music | Met: demo companies are fictional; music and graphics are original; only Atlassian product UI appears |
+| English | Met |
+| Text description, technology explanation, category explanation, bonus write-up | Written in `docs/SUBMISSION.md` |
+| Testing instructions for every configuration step | Written in `docs/SUBMISSION.md` |
+| App ID, start date, AI tools and Forge feedback answers | Drafted in `docs/SUBMISSION.md` |
+| Survey questions, eligibility checkboxes, joining the hackathon | **To do (owner)** |
+| Privacy policy link on the install page opens for judges | **To do (owner): the page is still private** |
+| Submitted before 22 Dec 12:00 PT (23 Dec 1:30 am IST) | **To do (owner)** |

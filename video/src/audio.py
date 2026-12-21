@@ -21,7 +21,7 @@ vo=hp(vo, 75); vo=vo / (np.sqrt(np.mean(vo[np.abs(vo)>.01] ** 2)) + 1e-9) * .12
 mus=np.zeros((N, 2)); bar=60 / 84 * 4
 CH=[[50, 57, 61, 64, 66], [47, 54, 57, 62, 66], [43, 50, 59, 62, 66], [45, 52, 57, 62, 64]]
 calm=[[47, 54, 59, 61, 66], [43, 50, 57, 59, 62]]
-tl=T['at']['p6'][0] - .3 if 'p6' in T['at'] else 0; end=T['total']
+tl=T['at']['p6'][0] - .3; end=T['total']
 def pad(notes, d):
     n=int((d + 2.2) * SR); t=np.arange(n) / SR; env=np.minimum(1, t / 1.6) * np.where(t<d, 1, np.exp(-(t - d) / .8)); o=np.zeros((n, 2))
     for j, m in enumerate(notes):
@@ -47,6 +47,10 @@ for c in T['cues']:
     if c['k']=='pop': q=np.arange(int(.14 * SR)) / SR; add(fx, np.sin(2 * np.pi * (520 + 260 * np.exp(-q * 40)) * q) * np.exp(-q * 34) * np.minimum(1, q / .003), c['t'], .055)
     if c['k'] in ('whoosh', 'split'):
         n=int(.75 * SR); q=np.arange(n) / n; w=lp(hp(rng.normal(size=n), 300), 2200) * np.sin(np.pi * q) ** 2.4; add(fx, w, c['t'], .05 if c['k']=='whoosh' else .035)
+    if c['k']=='click': q=np.arange(int(.05 * SR)) / SR; add(fx, np.sin(2 * np.pi * 1500 * q) * np.exp(-q * 160), c['t'], .05)
+    if c['k']=='node': q=np.arange(int(.9 * SR)) / SR; add(fx, np.sin(2 * np.pi * mid([74, 78, 81, 83, 86][c['v']]) * q) * np.exp(-q * 5) * np.minimum(1, q / .008), c['t'], .035, -.3 + c['v'] * .15)
+    if c['k']=='rise':
+        n=int(2.4 * SR); q=np.arange(n) / n; add(fx, lp(hp(rng.normal(size=n), 200), 1400) * q ** 2 * np.sin(np.pi * q) ** .6, c['t'], .03)
     if c['k']=='boom': q=np.arange(int(1.8 * SR)) / SR; add(fx, np.sin(2 * np.pi * (46 * q + 26 * (1 - np.exp(-q * 9)) / 9)) * np.exp(-q * 2.6) * np.minimum(1, q / .008), c['t'], .30)
     if c['k']=='chime':
         for j, m in enumerate((74, 78, 81, 86)): q=np.arange(int(2.2 * SR)) / SR; add(fx, np.sin(2 * np.pi * mid(m) * q) * np.exp(-q * 2.6) * np.minimum(1, q / .01), c['t'] + j * .09, .028, -.4 + j * .27)

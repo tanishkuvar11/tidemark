@@ -1,0 +1,296 @@
+1
+00:00:01,500 --> 00:00:03,688
+Much of what you own once crossed an ocean,
+
+2
+00:00:03,688 --> 00:00:05,361
+in a shipping container.
+
+3
+00:00:05,561 --> 00:00:08,397
+And every one of those containers is on a clock.
+
+4
+00:00:09,347 --> 00:00:11,224
+Each one gets a few free days.
+
+5
+00:00:11,224 --> 00:00:14,340
+After that, the shipping line charges by the day.
+
+6
+00:00:14,390 --> 00:00:16,299
+At the port, it's called demurrage.
+
+7
+00:00:16,299 --> 00:00:18,953
+Out with the customer, it's called detention.
+
+8
+00:00:19,203 --> 00:00:22,379
+The freight forwarder pays first, then bills its own customer,
+
+9
+00:00:22,379 --> 00:00:24,267
+under a different contract.
+
+10
+00:00:24,517 --> 00:00:29,349
+On this one shipment, the forwarder paid $2,625.
+
+11
+00:00:29,349 --> 00:00:32,497
+It can recover just $870.
+
+12
+00:00:32,647 --> 00:00:36,657
+The other $1,755? Lost.
+
+13
+00:00:38,457 --> 00:00:39,692
+This is Tidemark.
+
+14
+00:00:39,692 --> 00:00:43,155
+It shows where that money went, day by day, inside Jira.
+
+15
+00:00:45,205 --> 00:00:47,892
+Start with the two contracts, side by side.
+
+16
+00:00:47,892 --> 00:00:50,510
+Every highlighted row is a mismatch.
+
+17
+00:00:50,610 --> 00:00:53,069
+Here, the shipping line gives four free days.
+
+18
+00:00:53,069 --> 00:00:55,224
+The customer was promised seven.
+
+19
+00:00:55,424 --> 00:00:57,282
+The map shows what that costs.
+
+20
+00:00:57,282 --> 00:00:59,873
+Each square is a pickup day and a return day.
+
+21
+00:00:59,873 --> 00:01:02,324
+Red means the forwarder loses money.
+
+22
+00:01:02,524 --> 00:01:03,861
+And it tells you why.
+
+23
+00:01:03,861 --> 00:01:07,019
+Here, it's mostly the free days, then the daily rates.
+
+24
+00:01:07,469 --> 00:01:12,721
+Now change one number. Give four free days instead of seven,
+
+25
+00:01:12,721 --> 00:01:16,960
+and a typical loss drops from $585 to $385.
+
+26
+00:01:17,460 --> 00:01:19,826
+Or let Tidemark search for the smallest fix,
+
+27
+00:01:19,826 --> 00:01:21,946
+before the quote is ever signed.
+
+28
+00:01:22,096 --> 00:01:25,006
+It ranks every single change that would close the gap,
+
+29
+00:01:25,006 --> 00:01:27,231
+and you can apply one, to try it.
+
+30
+00:01:29,281 --> 00:01:33,012
+Once containers are moving, every shipment has an evidence ledger,
+
+31
+00:01:33,012 --> 00:01:34,925
+right on its Jira issue.
+
+32
+00:01:35,225 --> 00:01:38,330
+What was paid. What can be billed. And what was lost.
+
+33
+00:01:38,630 --> 00:01:39,973
+Every box is one day.
+
+34
+00:01:39,973 --> 00:01:42,242
+Grey is free. Orange and red are charged.
+
+35
+00:01:42,242 --> 00:01:44,626
+Click a day, and you get its receipt.
+
+36
+00:01:45,076 --> 00:01:48,092
+On this Saturday, the shipping line charged $65.
+
+37
+00:01:48,092 --> 00:01:50,786
+For the customer, it was still a free day.
+
+38
+00:01:50,786 --> 00:01:54,856
+Same day, two contracts, and the exact clause behind each one.
+
+39
+00:01:55,356 --> 00:01:57,682
+One more click explains the whole loss:
+
+40
+00:01:57,682 --> 00:02:01,596
+free days, daily rates, and how Sundays and holidays are counted.
+
+41
+00:02:02,096 --> 00:02:04,797
+And when a shipment is ready, the bill is frozen,
+
+42
+00:02:04,797 --> 00:02:07,799
+with a fingerprint that reveals any later change.
+
+43
+00:02:09,849 --> 00:02:13,557
+Customers get their own view, in the Jira Service Management portal.
+
+44
+00:02:13,557 --> 00:02:15,704
+They see their own days and charges.
+
+45
+00:02:15,704 --> 00:02:17,760
+Never the forwarder's costs.
+
+46
+00:02:18,360 --> 00:02:20,674
+If a day looks wrong, they select it, say why,
+
+47
+00:02:20,674 --> 00:02:22,174
+and raise a dispute.
+
+48
+00:02:22,674 --> 00:02:25,722
+It lands straight on the shipment. The team decides,
+
+49
+00:02:25,722 --> 00:02:29,934
+and Tidemark writes the reply, with a receipt for every disputed day.
+
+50
+00:02:30,334 --> 00:02:34,086
+The customer reads it on the same request, clause by clause.
+
+51
+00:02:36,136 --> 00:02:39,846
+Across every shipment, managers can see the money they have paid out,
+
+52
+00:02:39,846 --> 00:02:41,591
+and not yet recovered.
+
+53
+00:02:41,741 --> 00:02:47,618
+Here, that's $18,843, tied up in 41 containers.
+
+54
+00:02:48,018 --> 00:02:49,608
+And they can act early.
+
+55
+00:02:49,608 --> 00:02:52,635
+These 20 containers start charging within 72 hours.
+
+56
+00:02:52,635 --> 00:02:55,038
+There is still time to move them.
+
+57
+00:02:55,288 --> 00:02:58,053
+Tidemark checks this list by itself, every day,
+
+58
+00:02:58,053 --> 00:03:00,665
+and posts a warning on the Jira issue.
+
+59
+00:03:02,715 --> 00:03:06,707
+Tidemark also connects this data to Atlassian's Teamwork Graph.
+
+60
+00:03:06,707 --> 00:03:11,504
+Every shipment and container becomes a record, linked to its Jira issue.
+
+61
+00:03:11,704 --> 00:03:14,772
+Then it reads those records back, right on the ledger.
+
+62
+00:03:14,772 --> 00:03:16,454
+Only the facts are shared.
+
+63
+00:03:16,454 --> 00:03:19,475
+Prices and contract terms never leave Tidemark.
+
+64
+00:03:21,525 --> 00:03:24,672
+Under the hood, Tidemark is a complete Forge app.
+
+65
+00:03:24,672 --> 00:03:27,047
+One engine prices every single day.
+
+66
+00:03:27,047 --> 00:03:29,390
+Forge SQL stores the records.
+
+67
+00:03:29,590 --> 00:03:32,492
+The customer portal runs as its own separate function,
+
+68
+00:03:32,492 --> 00:03:35,319
+so the forwarder's costs are never sent to it.
+
+69
+00:03:35,519 --> 00:03:37,379
+There are no outside servers.
+
+70
+00:03:37,379 --> 00:03:40,697
+And more than 500 automated tests check the calendar rules
+
+71
+00:03:40,697 --> 00:03:42,958
+that people really argue about.
+
+72
+00:03:43,958 --> 00:03:45,919
+Built entirely on Atlassian Forge,
+
+73
+00:03:45,919 --> 00:03:48,321
+for the people who keep trade moving.
+
+74
+00:03:48,921 --> 00:03:51,403
+Tidemark. Every day has a receipt.
+

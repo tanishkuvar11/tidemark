@@ -24,6 +24,8 @@ Aim to submit by **Monday 21 Dec, 10:00 pm IST**. Devpost does not allow changes
 ## The Devpost form (text in `docs/SUBMISSION.md`)
 - [ ] Category: **Apps for Specialized Industries**.
 - [ ] Bonus prize: **Best apps with Teamwork Graph integration** selected, with the **bonus write-up** pasted.
+- [ ] **App ID** pasted: `eb3ab8df-4547-4320-a7a8-e87cbe1ea09c`.
+- [ ] Project start date (29 Nov 2026), Forge feedback, AI tools, survey questions and eligibility checkboxes filled in.
 - [ ] Installation link pasted (the full URL from `docs/INSTALL_LINK.md`).
 - [ ] Testing instructions pasted in full, including: organization admin needed; JSM optional for the portal; Rovo
       and the one-time Connect step for the graph.
