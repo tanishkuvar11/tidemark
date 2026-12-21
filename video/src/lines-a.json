@@ -1,0 +1,11 @@
+[
+ {"id":"p1","text":"Every shipping container gets a few free days. After that, the shipping line charges by the day.","cap":"Every shipping container gets a few free days.|After that, the shipping line charges by the day."},
+ {"id":"p2","text":"At the port, it's called demurrage. Out with the customer, it's called detention.","cap":"At the port, it's called demurrage.|Out with the customer, it's called detention."},
+ {"id":"p3","text":"The freight forwarder pays first, then bills its own customer, under a different contract.","cap":"The freight forwarder pays first, then bills its own customer,|under a different contract."},
+ {"id":"p4","text":"On this one shipment, the forwarder paid two lakh sixty-two thousand five hundred rupees. It can recover just eighty-seven thousand.","cap":"On this one shipment, the forwarder paid ₹2,62,500.|It can recover just ₹87,000."},
+ {"id":"p5","text":"The other one lakh seventy-five thousand five hundred? Lost.","cap":"The other ₹1,75,500? Lost."},
+ {"id":"p6","text":"This is Tidemark. It shows where that money went, day by day, inside Jira.","cap":"This is Tidemark.|It shows where that money went, day by day, inside Jira."},
+ {"id":"s1","text":"Start with the two contracts, side by side. Every highlighted row is a mismatch.","cap":"Start with the two contracts, side by side.|Every highlighted row is a mismatch."},
+ {"id":"s2","text":"Here, the shipping line gives four free days. The customer was promised seven.","cap":"Here, the shipping line gives four free days.|The customer was promised seven."},
+ {"id":"s3","text":"The map shows what that costs. Each square is a pickup day and a return day. Red means the forwarder loses money.","cap":"The map shows what that costs.|Each square is a pickup day and a return day.|Red means the forwarder loses money."}
+]

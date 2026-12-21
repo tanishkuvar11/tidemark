@@ -134,7 +134,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tm-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--ds-border, #0b120e24); margin-bottom: 16px; }
 .tm-tab { white-space: nowrap; flex: 0 0 auto; background: none; border: 0; padding: 8px 12px; cursor: pointer; color: var(--ds-text-subtle, #505258); font-weight: 500; margin-bottom: -2px; border-bottom: 2px solid transparent; }
 .tm-tab[aria-selected='true'] { color: var(--ds-text-selected, #1868db); border-bottom-color: var(--ds-border-selected, #1868db); }
-.tm-tabs--inline { margin-bottom: 0; overflow-x: auto; scrollbar-width: thin; }
+.tm-tabs--inline { margin-bottom: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.tm-tabs--inline .tm-tab { margin-bottom: 0; } /* a -2px margin here made a stray vertical scrollbar */
 
 /* tables */
 .tm-table { width: 100%; border-collapse: collapse; }

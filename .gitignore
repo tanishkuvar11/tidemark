@@ -13,3 +13,9 @@ test-results/
 playwright-report/
 reports/
 .stryker-tmp/
+
+# demo video: generated media and tools
+video/work/
+video/*.mp4
+video/*.png
+video/*.wav
